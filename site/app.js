@@ -271,6 +271,30 @@
       </div></div>`;
   }
 
+  /* ── 신고가·신저가 ── */
+  let hlKind = STORE.get("hlKind", "h52"), hlIdx = STORE.get("hlIdx", "all");
+  const HL_LABEL = { h52: "52주 신고가", h30: "30주 신고가", l52: "52주 신저가", l30: "30주 신저가" };
+  function highsLows() {
+    const X = D.hl; const box = $("#hl-body"), sum = $("#hl-sum");
+    if (!X || !X.lists) { sum.innerHTML = ""; box.innerHTML = `<p class="empty">신고가·신저가 데이터를 아직 받지 못했습니다. 다음 미국 장 마감 갱신 때 채워집니다.</p>`; return; }
+    const hist = X.history || [];
+    const net = hist.map((h) => h.h52 - h.l52);
+    sum.innerHTML = `<div class="kv"><span class="k">기준일 (미국)</span><span class="v num">${esc(X.date)}</span></div>` +
+      ["h52", "h30", "l52", "l30"].map((k) => `<div class="kv"><span class="k">${HL_LABEL[k]}</span><span class="v num ${k[0] === "h" ? "up" : "down"}">${X.counts[k]}</span></div>`).join("") +
+      `<div class="kv"><span class="k">52주 순신고가 추이 (${hist.length}일)</span><span class="v">${net.length > 1 ? spark(net, 110, 30) : `<span class="num ${cls(net[0])}">${net[0] > 0 ? "+" : ""}${net[0] ?? "—"}</span>`}</span></div>`;
+    const rows = (X.lists[hlKind] || []).filter((r) => hlIdx === "all" || r.idx.includes(hlIdx));
+    if (!rows.length) { box.innerHTML = `<p class="empty">${esc(X.date)} ${HL_LABEL[hlKind]} 종목이 없습니다.</p>`; return; }
+    const secs = {}; rows.forEach((r) => (secs[r.sector] = (secs[r.sector] || 0) + 1));
+    const chips = Object.entries(secs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${esc(k)} <b class="num">${v}</b></span>`).join("");
+    const hi = hlKind[0] === "h";
+    box.innerHTML = `<div class="chips" style="margin-bottom:10px">${chips}</div><div class="list list-scroll"><table><thead><tr><th>종목</th><th>섹터</th><th>지수</th><th>종가</th><th>등락</th><th>${hi ? "직전 고점" : "직전 저점"}</th><th>종가 vs ${hi ? "고점" : "저점"}</th><th>거래량 배수</th></tr></thead><tbody>${rows.map((r) => `<tr>
+      <td><a href="https://finance.yahoo.com/quote/${encodeURIComponent(r.t)}" target="_blank" rel="noopener"><b class="num">${esc(r.t)}</b></a> <span class="flat">${esc(r.name)}</span>${r.also52 ? ` <span class="chip hl-b">52주</span>` : ""}</td>
+      <td>${esc(r.sector)}</td><td class="flat">${esc(r.idx.join("·"))}</td>
+      <td class="num">${price(r.close)}</td><td class="num ${cls(r.d1)}">${sgn(r.d1)}</td><td class="num">${price(r.ref)}</td>
+      <td class="num ${cls(r.gap)}">${sgn(r.gap)}</td><td class="num">${r.vr == null ? "—" : fmt(r.vr, 1) + "배"}</td></tr>`).join("")}</tbody></table></div>
+      <p class="cadence" style="margin-top:8px">종가 vs ${hi ? "고점" : "저점"}: 장중에 돌파했더라도 종가가 기준선 ${hi ? "아래" : "위"}로 돌아왔으면 ${hi ? "음수" : "양수"} — 종가 돌파 여부 확인용 · 거래량 배수 = 당일 거래량 ÷ 직전 50일 평균</p>`;
+  }
+
   /* ── 인물의 한마디 ── */
   let who = "all";
   function voices() {
@@ -288,9 +312,9 @@
 
   /* ── 시작 ── */
   async function boot() {
-    const [status, thermoD, heat, cal, btcD, earn, notesD, voicesD] = await Promise.all(
-      ["data/status.json", "data/thermometer.json", "data/heatmap.json", "data/calendar.json", "data/btc.json", "data/earnings.json", "content/notes.json", "content/voices.json"].map(load));
-    Object.assign(D, { status, thermo: thermoD, heat, cal, btc: btcD, earn, notes: notesD, voices: voicesD });
+    const [status, thermoD, heat, cal, btcD, earn, notesD, voicesD, hlD] = await Promise.all(
+      ["data/status.json", "data/thermometer.json", "data/heatmap.json", "data/calendar.json", "data/btc.json", "data/earnings.json", "content/notes.json", "content/voices.json", "data/highs_lows.json"].map(load));
+    Object.assign(D, { status, thermo: thermoD, heat, cal, btc: btcD, earn, notes: notesD, voices: voicesD, hl: hlD });
     stamp(); notes();
     seg($("#thermo-seg"), [["us", "미국"], ["kr", "한국"]], thermoMkt, (v) => { thermoMkt = v; STORE.set("thermo", v); thermo(); });
     seg($("#hm-mkt"), [["sp500", "미장 S&P 500"], ["kospi", "국장 코스피"], ["etf", "ETF"]], hmMkt, (v) => { hmMkt = v; STORE.set("hmMkt", v); heatmap(); });
@@ -298,7 +322,9 @@
     seg($("#cal-f"), [["all", "전체"], ["macro", "거시·지표"], ["주도", "주도"], ["방어", "방어"], ["탐색", "탐색"]], calFilter, (v) => { calFilter = v; STORE.set("calF", v); calendar(); });
     seg($("#cal-v"), [["cal", "달력"], ["list", "목록"]], calView, (v) => { calView = v; STORE.set("calV", v); calendar(); });
     seg($("#btc-w"), [["24h", "24시간"], ["3d", "3일"], ["7d", "7일"]], btcWin, (v) => { btcWin = v; STORE.set("btcW", v); btc(); });
-    rerender.push(thermo, heatmap, calendar, btc, earnings, voices);
+    seg($("#hl-kind"), Object.entries(HL_LABEL), hlKind, (v) => { hlKind = v; STORE.set("hlKind", v); highsLows(); });
+    seg($("#hl-idx"), [["all", "전체"], ["S&P", "S&P 500"], ["NDX", "나스닥100"]], hlIdx, (v) => { hlIdx = v; STORE.set("hlIdx", v); highsLows(); });
+    rerender.push(thermo, heatmap, highsLows, calendar, btc, earnings, voices);
     rerender.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
     let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { heatmap(); btc(); }, 150); });
     matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => rerender.forEach((f) => f()));

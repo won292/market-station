@@ -19,7 +19,7 @@
     <a class="brand" href="#"><b>마켓 계측소</b><small>MARKET STATION</small></a>
     <span class="stamp num" id="stamp">갱신 확인 중…</span>
     <nav class="jump" aria-label="섹션 바로가기">
-      <a href="#sec-note">나의 한마디</a><a href="#sec-temp">체온계</a><a href="#sec-heatmap">히트맵</a><a href="#sec-week">마켓 캘린더</a><a href="#sec-liq">BTC 청산맵</a><a href="#sec-earn">실적 반응</a><a href="#sec-voices">인물의 한마디</a>
+      <a href="#sec-note">나의 한마디</a><a href="#sec-temp">체온계</a><a href="#sec-heatmap">히트맵</a><a href="#sec-hl">신고가·신저가</a><a href="#sec-week">마켓 캘린더</a><a href="#sec-liq">BTC 청산맵</a><a href="#sec-earn">실적 반응</a><a href="#sec-voices">인물의 한마디</a>
     </nav>
   </div>
 </header>
@@ -48,6 +48,17 @@
         <span><i style="background:none;box-shadow:inset 0 0 0 2px var(--g-lead)"></i>주도</span><span><i style="background:none;box-shadow:inset 0 0 0 2px var(--g-def)"></i>방어</span><span><i style="background:none;box-shadow:inset 0 0 0 2px var(--g-exp)"></i>탐색</span></div>
     </div>
     <div class="tm" id="tm"></div>
+  </section>
+
+  <section class="sec" id="sec-hl">
+    <div class="sec-head"><h2>신고가·신저가</h2><span class="tag">S&amp;P 500 + 나스닥100 · 전일 기준</span><span class="code">S-07</span></div>
+    <p class="cadence">미국 장 마감 후 하루 1회 갱신 · 일중 고가·저가가 직전 52주(252거래일)·30주(150거래일) 범위를 벗어난 종목</p>
+    <div class="hl-sum" id="hl-sum"></div>
+    <div class="bar">
+      <div class="seg" id="hl-kind" role="group" aria-label="구분"></div>
+      <div class="seg" id="hl-idx" role="group" aria-label="지수"></div>
+    </div>
+    <div id="hl-body"></div>
   </section>
 
   <section class="sec" id="sec-week">

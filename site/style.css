@@ -214,3 +214,15 @@ footer { font-size: 12px; color: var(--muted); padding-block: 0 40px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 html { scroll-behavior: smooth; }
+
+/* 신고가·신저가 */
+.hl-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.hl-sum svg { width: 110px; height: 30px; display: block; }
+.hl-b { font-size: 10.5px; padding: 0 6px; color: var(--accent); border-color: var(--accent); }
+#hl-body td a { text-decoration: none; }
+#sec-hl .seg { max-width: 100%; overflow-x: auto; }
+#sec-hl .seg button { white-space: nowrap; padding: 4px 10px; }
+#hl-body .list { overflow-x: auto; }
+#hl-body table { min-width: 680px; }
+#hl-body th, #hl-body td { white-space: nowrap; }
+#hl-body td:first-child .flat { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }

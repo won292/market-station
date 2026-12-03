@@ -1,6 +1,7 @@
 """갱신 진입점.
 
-  python scripts/run.py us      미국 장 마감 후: 체온계·히트맵·캘린더·실적
+  python scripts/run.py us      미국 장 마감 후: 체온계·히트맵·캘린더·실적·신고가/신저가
+  python scripts/run.py hl      신고가·신저가 스크리너만
   python scripts/run.py kr      한국 장 마감 후: 체온계·히트맵·캘린더
   python scripts/run.py btc     매시간: 비트코인 청산맵
   python scripts/run.py all     전부
@@ -80,7 +81,7 @@ def diagnosis(cal: dict) -> dict:
 
 
 def main(mode: str):
-    import market, calendar_build, earnings, btc_liq
+    import market, calendar_build, earnings, btc_liq, highs_lows
 
     done = []
     if mode in ("us", "kr", "all"):
@@ -92,6 +93,8 @@ def main(mode: str):
             write_json("calendar.json", cal)
     if mode in ("us", "all"):
         step("실적 반응", earnings.run)
+    if mode in ("us", "all", "hl") and step("신고가·신저가", highs_lows.run):
+        done.append("hl")
     if mode in ("btc", "all") and step("BTC 청산맵", btc_liq.run):
         done.append("btc")
     status = read_json("status.json") or {}
