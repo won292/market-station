@@ -295,6 +295,36 @@
       <p class="cadence" style="margin-top:8px">종가 vs ${hi ? "고점" : "저점"}: 장중에 돌파했더라도 종가가 기준선 ${hi ? "아래" : "위"}로 돌아왔으면 ${hi ? "음수" : "양수"} — 종가 돌파 여부 확인용 · 거래량 배수 = 당일 거래량 ÷ 직전 50일 평균</p>`;
   }
 
+  /* ── 거래량 급증 ── */
+  let volKind = STORE.get("volKind", "all"), volIdx = STORE.get("volIdx", "all");
+  const VOL_LABEL = { all: "전체", up: "상승 동반", down: "하락 동반", flat: "가격 보합" };
+  function volumeSurge() {
+    const X = D.vol; const box = $("#vol-body"), sum = $("#vol-sum"), note = $("#vol-note");
+    if (!X || !X.rows) { sum.innerHTML = ""; note.innerHTML = ""; box.innerHTML = `<p class="empty">거래량 급증 데이터를 아직 받지 못했습니다. 다음 미국 장 마감 갱신 때 채워집니다.</p>`; return; }
+    const hist = X.history || [];
+    sum.innerHTML = `<div class="kv"><span class="k">기준일 (미국)</span><span class="v num">${esc(X.date)}</span></div>` +
+      `<div class="kv"><span class="k">급증 종목</span><span class="v num">${X.counts.all}</span></div>` +
+      `<div class="kv"><span class="k">상승 동반</span><span class="v num up">${X.counts.up}</span></div>` +
+      `<div class="kv"><span class="k">하락 동반</span><span class="v num down">${X.counts.down}</span></div>` +
+      `<div class="kv"><span class="k">종목군 중앙 배수</span><span class="v num">${X.median_rvol == null ? "—" : fmt(X.median_rvol, 2) + "배"}</span></div>` +
+      `<div class="kv"><span class="k">급증 종목 수 추이 (${hist.length}일)</span><span class="v">${hist.length > 1 ? spark(hist.map((h) => h.all), 110, 30) : `<span class="num">${hist[0]?.all ?? "—"}</span>`}</span></div>`;
+    note.innerHTML = X.broad ? `<p class="vol-warn">종목군의 ${fmt(X.share, 0)}%가 동시에 급증했습니다 — 지수 리밸런싱·옵션 만기처럼 시장 전체 요인일 가능성이 커서, 개별 종목 신호로 보기 어렵습니다.</p>` : "";
+    const rows = X.rows.filter((r) => (volKind === "all" || r.kind === volKind) && (volIdx === "all" || r.idx.includes(volIdx)));
+    if (!rows.length) { box.innerHTML = `<p class="empty">${esc(X.date)} 조건에 맞는 종목이 없습니다.</p>`; return; }
+    const secs = {}; rows.forEach((r) => (secs[r.sector] = (secs[r.sector] || 0) + 1));
+    const chips = Object.entries(secs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${esc(k)} <b class="num">${v}</b></span>`).join("");
+    const mx = Math.max(...rows.map((r) => r.rvol), 2);
+    const vol = (n) => (n >= 1e6 ? fmt(n / 1e6, 1) + "M" : fmt(n / 1e3, 0) + "K");
+    box.innerHTML = `<div class="chips" style="margin-bottom:10px">${chips}</div><div class="list list-scroll"><table><thead><tr><th>종목</th><th>섹터</th><th>지수</th><th>거래량 배수</th><th>거래량 / 평균</th><th>거래대금</th><th>종가</th><th>등락</th><th>5일</th><th>연속</th><th>52주 고점 대비</th></tr></thead><tbody>${rows.map((r) => `<tr>
+      <td><a href="https://finance.yahoo.com/quote/${encodeURIComponent(r.t)}/news" target="_blank" rel="noopener"><b class="num">${esc(r.t)}</b></a> <span class="flat">${esc(r.name)}</span>${r.new52 ? ` <span class="chip hl-b">52주 신고가</span>` : ""}</td>
+      <td>${esc(r.sector)}</td><td class="flat">${esc(r.idx.join("·"))}</td>
+      <td class="num"><span class="vbar"><i class="${cls(r.d1)}" style="width:${(r.rvol / mx) * 100}%"></i></span><b>${fmt(r.rvol, 1)}배</b></td>
+      <td class="num flat">${vol(r.vol)} / ${vol(r.avg)}</td><td class="num">$${fmt(r.dv, 0)}M</td>
+      <td class="num">${price(r.close)}</td><td class="num ${cls(r.d1)}">${sgn(r.d1)}</td><td class="num ${cls(r.d5)}">${sgn(r.d5, 1)}</td>
+      <td class="num">${r.streak > 1 ? r.streak + "일" : "1일"}</td><td class="num ${cls(r.off52)}">${sgn(r.off52, 1)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="cadence" style="margin-top:8px">거래량 배수 = 당일 거래량 ÷ 직전 20일 평균 · 막대 색 = 당일 등락 방향 · 연속 = 평균의 1.5배 이상이 이어진 날 수 · 종목을 누르면 야후 뉴스로 이동 — 급증 원인(실적·공시·지수 편입)부터 확인하세요</p>`;
+  }
+
   /* ── 인물의 한마디 ── */
   let who = "all";
   function voices() {
@@ -312,9 +342,9 @@
 
   /* ── 시작 ── */
   async function boot() {
-    const [status, thermoD, heat, cal, btcD, earn, notesD, voicesD, hlD] = await Promise.all(
-      ["data/status.json", "data/thermometer.json", "data/heatmap.json", "data/calendar.json", "data/btc.json", "data/earnings.json", "content/notes.json", "content/voices.json", "data/highs_lows.json"].map(load));
-    Object.assign(D, { status, thermo: thermoD, heat, cal, btc: btcD, earn, notes: notesD, voices: voicesD, hl: hlD });
+    const [status, thermoD, heat, cal, btcD, earn, notesD, voicesD, hlD, volD] = await Promise.all(
+      ["data/status.json", "data/thermometer.json", "data/heatmap.json", "data/calendar.json", "data/btc.json", "data/earnings.json", "content/notes.json", "content/voices.json", "data/highs_lows.json", "data/volume_surge.json"].map(load));
+    Object.assign(D, { status, thermo: thermoD, heat, cal, btc: btcD, earn, notes: notesD, voices: voicesD, hl: hlD, vol: volD });
     stamp(); notes();
     seg($("#thermo-seg"), [["us", "미국"], ["kr", "한국"]], thermoMkt, (v) => { thermoMkt = v; STORE.set("thermo", v); thermo(); });
     seg($("#hm-mkt"), [["sp500", "미장 S&P 500"], ["kospi", "국장 코스피"], ["etf", "ETF"]], hmMkt, (v) => { hmMkt = v; STORE.set("hmMkt", v); heatmap(); });
@@ -324,7 +354,9 @@
     seg($("#btc-w"), [["24h", "24시간"], ["3d", "3일"], ["7d", "7일"]], btcWin, (v) => { btcWin = v; STORE.set("btcW", v); btc(); });
     seg($("#hl-kind"), Object.entries(HL_LABEL), hlKind, (v) => { hlKind = v; STORE.set("hlKind", v); highsLows(); });
     seg($("#hl-idx"), [["all", "전체"], ["S&P", "S&P 500"], ["NDX", "나스닥100"]], hlIdx, (v) => { hlIdx = v; STORE.set("hlIdx", v); highsLows(); });
-    rerender.push(thermo, heatmap, highsLows, calendar, btc, earnings, voices);
+    seg($("#vol-kind"), Object.entries(VOL_LABEL), volKind, (v) => { volKind = v; STORE.set("volKind", v); volumeSurge(); });
+    seg($("#vol-idx"), [["all", "전체"], ["S&P", "S&P 500"], ["NDX", "나스닥100"]], volIdx, (v) => { volIdx = v; STORE.set("volIdx", v); volumeSurge(); });
+    rerender.push(thermo, heatmap, highsLows, volumeSurge, calendar, btc, earnings, voices);
     rerender.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
     let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { heatmap(); btc(); }, 150); });
     matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => rerender.forEach((f) => f()));

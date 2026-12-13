@@ -19,7 +19,7 @@
     <a class="brand" href="#"><b>마켓 계측소</b><small>MARKET STATION</small></a>
     <span class="stamp num" id="stamp">갱신 확인 중…</span>
     <nav class="jump" aria-label="섹션 바로가기">
-      <a href="#sec-note">나의 한마디</a><a href="#sec-temp">체온계</a><a href="#sec-heatmap">히트맵</a><a href="#sec-hl">신고가·신저가</a><a href="#sec-week">마켓 캘린더</a><a href="#sec-liq">BTC 청산맵</a><a href="#sec-earn">실적 반응</a><a href="#sec-voices">인물의 한마디</a>
+      <a href="#sec-note">나의 한마디</a><a href="#sec-temp">체온계</a><a href="#sec-heatmap">히트맵</a><a href="#sec-hl">신고가·신저가</a><a href="#sec-vol">거래량 급증</a><a href="#sec-week">마켓 캘린더</a><a href="#sec-liq">BTC 청산맵</a><a href="#sec-earn">실적 반응</a><a href="#sec-voices">인물의 한마디</a>
     </nav>
   </div>
 </header>
@@ -59,6 +59,18 @@
       <div class="seg" id="hl-idx" role="group" aria-label="지수"></div>
     </div>
     <div id="hl-body"></div>
+  </section>
+
+  <section class="sec" id="sec-vol">
+    <div class="sec-head"><h2>오늘의 거래량 급증</h2><span class="tag">S&amp;P 500 + 나스닥100 · 전일 기준</span><span class="code">S-08</span></div>
+    <p class="cadence">미국 장 마감 후 하루 1회 갱신 · 거래량이 직전 20거래일 평균의 2배 이상 · 주가 $5 이상 · 평균 거래량 50만 주 이상</p>
+    <div class="hl-sum" id="vol-sum"></div>
+    <div id="vol-note"></div>
+    <div class="bar">
+      <div class="seg" id="vol-kind" role="group" aria-label="가격 방향"></div>
+      <div class="seg" id="vol-idx" role="group" aria-label="지수"></div>
+    </div>
+    <div id="vol-body"></div>
   </section>
 
   <section class="sec" id="sec-week">

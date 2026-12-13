@@ -1,5 +1,6 @@
 """신고가·신저가 스크리너: S&P 500 + 나스닥100 종목 중 전일(최근 거래일)에
 52주·30주 신고가를 뚫거나 52주·30주 신저가를 깬 종목을 골라 data/highs_lows.json 에 저장.
+같은 시세로 거래량 급증 종목(volume_surge.py)도 함께 계산합니다.
 
 판정 기준 (일중 고가·저가 기준, 분할·배당 반영 가격)
   52주 신고가: 당일 고가 > 직전 252거래일 최고 고가
@@ -183,3 +184,12 @@ def run():
           f"52주 신저가 {counts['l52']} · 30주 신저가 {counts['l30']}")
     write_json("highs_lows.json", {"date": date, "universe": len(tickers), "counts": counts,
                                     "lists": lists, "history": hist})
+
+    # 같은 시세로 거래량 급증 종목도 계산 (실패해도 신고가·신저가 결과는 유지)
+    try:
+        import volume_surge
+        volume_surge.build(info, tickers, {"High": H, "Close": C, "Volume": V}, last, s52h)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        print("  ✗ 거래량 급증 실패 — 이전 데이터 유지")

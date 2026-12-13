@@ -226,3 +226,14 @@ html { scroll-behavior: smooth; }
 #hl-body table { min-width: 680px; }
 #hl-body th, #hl-body td { white-space: nowrap; }
 #hl-body td:first-child .flat { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+
+/* 거래량 급증 */
+#vol-body td a { text-decoration: none; }
+#vol-body .list { overflow-x: auto; }
+#vol-body table { min-width: 860px; }
+#vol-body th, #vol-body td { white-space: nowrap; }
+#vol-body td:first-child .flat { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.vbar { display: inline-block; width: 54px; height: 6px; background: var(--soft); border-radius: 3px; margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.vbar i { display: block; height: 100%; background: var(--muted); }
+.vbar i.up { background: var(--up); } .vbar i.down { background: var(--down); }
+.vol-warn { font-size: 13px; border-left: 3px solid var(--accent); background: var(--soft); padding: 8px 12px; margin: 0 0 12px; }
