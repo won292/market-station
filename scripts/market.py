@@ -190,6 +190,9 @@ def run(which: str = "all"):
     # 추이 기록 (최근 60회)
     hist = old_t.get("history", [])
     from common import now_kst
+    today = now_kst().date().isoformat()
+    if hist and str(hist[-1].get("at", ""))[:10] == today:
+        hist.pop()  # 같은 날 여러 번 갱신되면 마지막 값만 남김
     hist.append({"at": now_kst().isoformat(timespec="minutes"),
                  "us": (thermo["us"] or {}).get("temp"), "kr": (thermo["kr"] or {}).get("temp")})
     thermo["history"] = hist[-60:]

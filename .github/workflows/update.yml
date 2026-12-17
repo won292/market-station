@@ -7,10 +7,11 @@ on:
     - cron: "16 21 * * 1-5"   # 06:16 KST (화~토) — 미국 장 마감 후
     - cron: "46 6 * * 1-5"    # 15:46 KST (월~금) — 한국 장 마감 후
     - cron: "7 * * * *"       # 매시 07분 — 비트코인 청산맵
+    - cron: "23,53 13-21 * * 1-5"  # 미국 장중 30분마다 (22:23~06:53 KST, 장 시간 외 실행은 스크립트가 건너뜀)
   workflow_dispatch:
     inputs:
       mode:
-        description: "갱신 범위 (all / us / kr / btc)"
+        description: "갱신 범위 (all / us / kr / btc / hl / live)"
         default: "all"
   push:
     branches: [main]
@@ -39,6 +40,7 @@ jobs:
             "schedule:16 21 * * 1-5") echo "mode=us"  >> $GITHUB_OUTPUT ;;
             "schedule:46 6 * * 1-5")  echo "mode=kr"  >> $GITHUB_OUTPUT ;;
             "schedule:7 * * * *")     echo "mode=btc" >> $GITHUB_OUTPUT ;;
+            "schedule:23,53 13-21 * * 1-5") echo "mode=live" >> $GITHUB_OUTPUT ;;
             "workflow_dispatch:"*)    echo "mode=${{ github.event.inputs.mode || 'all' }}" >> $GITHUB_OUTPUT ;;
             *)                        echo "mode=none" >> $GITHUB_OUTPUT ;;
           esac

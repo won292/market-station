@@ -18,7 +18,7 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
-from common import now_kst, read_json, write_json
+from common import now_kst, read_json, us_session, write_json
 
 WINDOWS = {"52w": 252, "30w": 150}
 HIST_KEEP = 120  # 폭(breadth) 기록 보관 일수
@@ -141,6 +141,11 @@ def run():
     valid = C.notna().sum(axis=1)
     last = valid[valid >= len(C.columns) * 0.5].index.max()
     H, L, C, V = (x.loc[:last] for x in (H, L, C, V))
+    # 장중 실행이면 오늘 봉은 진행 중 → 거래량을 경과 시간 비율로 하루치 환산
+    is_open, frac, ny = us_session()
+    intraday = is_open and pd.Timestamp(last).date() == ny.date()
+    frac = frac if intraday else 1.0
+    live = {"intraday": intraday, "progress": round(frac * 100), "asof": now_kst().isoformat(timespec="minutes")}
 
     lists = {"h52": [], "h30": [], "l52": [], "l30": []}
     for t in tickers:
@@ -154,7 +159,7 @@ def run():
         hi_t, lo_t, cl, prev = h.iloc[-1], lo.iloc[-1], c.iloc[-1], c.iloc[-2]
         vr = None
         if len(vol) > 21 and vol.iloc[-51:-1].mean() > 0:
-            vr = vol.iloc[-1] / vol.iloc[-51:-1].mean()
+            vr = vol.iloc[-1] / frac / vol.iloc[-51:-1].mean()
         base = {"t": t, **{k: info[t][k] for k in ("name", "sector", "idx")},
                 "close": _f(cl), "d1": _f((cl / prev - 1) * 100), "vr": _f(vr, 1)}
         for w, n in WINDOWS.items():
@@ -182,13 +187,13 @@ def run():
     hist = sorted(hist, key=lambda x: x["date"])[-HIST_KEEP:]
     print(f"  {date}: 52주 신고가 {counts['h52']} · 30주 신고가 {counts['h30']} · "
           f"52주 신저가 {counts['l52']} · 30주 신저가 {counts['l30']}")
-    write_json("highs_lows.json", {"date": date, "universe": len(tickers), "counts": counts,
+    write_json("highs_lows.json", {"date": date, "live": live, "universe": len(tickers), "counts": counts,
                                     "lists": lists, "history": hist})
 
     # 같은 시세로 거래량 급증 종목도 계산 (실패해도 신고가·신저가 결과는 유지)
     try:
         import volume_surge
-        volume_surge.build(info, tickers, {"High": H, "Close": C, "Volume": V}, last, s52h)
+        volume_surge.build(info, tickers, {"High": H, "Close": C, "Volume": V}, last, s52h, frac=frac, live=live)
     except Exception:
         import traceback
         traceback.print_exc()

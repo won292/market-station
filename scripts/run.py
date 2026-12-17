@@ -2,6 +2,7 @@
 
   python scripts/run.py us      미국 장 마감 후: 체온계·히트맵·캘린더·실적·신고가/신저가·거래량 급증
   python scripts/run.py hl      신고가·신저가·거래량 급증 스크리너만
+  python scripts/run.py live    미국 장중 30분마다: 히트맵·체온계·신고가/신저가·거래량 급증 (장 시간 외에는 건너뜀)
   python scripts/run.py kr      한국 장 마감 후: 체온계·히트맵·캘린더
   python scripts/run.py btc     매시간: 비트코인 청산맵
   python scripts/run.py all     전부
@@ -84,6 +85,17 @@ def main(mode: str):
     import market, calendar_build, earnings, btc_liq, highs_lows
 
     done = []
+    if mode == "live":
+        from common import us_session
+        is_open, _, ny = us_session()
+        after_close = ny.weekday() < 5 and 0 <= (ny.hour * 60 + ny.minute) - 960 <= 20
+        if not (is_open or after_close):
+            print(f"  미국 정규장 시간이 아님 (뉴욕 {ny:%a %H:%M}) — 건너뜀")
+            return
+        if step("체온계·히트맵(장중)", market.run, "us"):
+            done.append("us")
+        if step("신고가·신저가·거래량 급증(장중)", highs_lows.run):
+            done.append("hl")
     if mode in ("us", "kr", "all"):
         if step("체온계·히트맵", market.run, "all" if mode == "all" else mode):
             done += ["us", "kr"] if mode == "all" else [mode]

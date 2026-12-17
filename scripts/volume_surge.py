@@ -33,7 +33,9 @@ def _f(v, d=2):
     return None if v is None or not np.isfinite(v) else round(float(v), d)
 
 
-def build(info: dict, tickers: list[str], px: dict[str, pd.DataFrame], last, also52: set[str]) -> dict:
+def build(info: dict, tickers: list[str], px: dict[str, pd.DataFrame], last, also52: set[str],
+          frac: float = 1.0, live: dict | None = None) -> dict:
+    """frac: 장중이면 정규장 경과 비율(0~1). 오늘 거래량을 하루치로 환산해 배수를 계산합니다."""
     H, C, V = px["High"], px["Close"], px["Volume"]
     rows, rvols = [], []
     for t in tickers:
@@ -46,6 +48,8 @@ def build(info: dict, tickers: list[str], px: dict[str, pd.DataFrame], last, als
         h = H[t].reindex(c.index) if t in H.columns else c
         prev_avg = v.shift(1).rolling(AVG_N, min_periods=AVG_N).mean()
         ratio = v / prev_avg.replace(0, np.nan)
+        if frac < 1.0:
+            ratio.iloc[-1] = ratio.iloc[-1] / frac
         rv, avg = ratio.iloc[-1], prev_avg.iloc[-1]
         if not np.isfinite(rv):
             continue
@@ -84,7 +88,7 @@ def build(info: dict, tickers: list[str], px: dict[str, pd.DataFrame], last, als
     hist.append({"date": date, **counts})
     hist = sorted(hist, key=lambda x: x["date"])[-HIST_KEEP:]
     payload = {
-        "date": date, "universe": n_all, "counts": counts,
+        "date": date, "live": live or {"intraday": False}, "universe": n_all, "counts": counts,
         "median_rvol": _f(float(np.median(rvols)), 2) if rvols else None,
         "broad": share >= BROAD_SHARE, "share": _f(share * 100, 1),
         "rules": {"avg_n": AVG_N, "rvol_min": RVOL_MIN, "price_min": PRICE_MIN, "avgvol_min": AVGVOL_MIN},

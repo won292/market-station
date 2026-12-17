@@ -106,3 +106,18 @@ def market_cap(ticker: str):
     except Exception:
         pass
     return None
+
+
+def us_session(grace_min: int = 20):
+    """미국 정규장 상태. (장중 여부, 경과 비율 0~1, 뉴욕 현재 시각).
+    grace_min: 마감 후 이 시간(분)까지는 '방금 마감'으로 보고 비율 1로 계산."""
+    from zoneinfo import ZoneInfo
+
+    ny = datetime.now(ZoneInfo("America/New_York"))
+    if ny.weekday() >= 5:
+        return False, 1.0, ny
+    open_ = ny.replace(hour=9, minute=30, second=0, microsecond=0)
+    mins = (ny - open_).total_seconds() / 60
+    if mins < 0 or mins > 390 + grace_min:
+        return False, 1.0, ny
+    return mins <= 390, max(0.05, min(1.0, mins / 390)), ny

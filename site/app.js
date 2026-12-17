@@ -272,6 +272,11 @@
   }
 
   /* ── 신고가·신저가 ── */
+  const liveTag = (X) => {
+    const L = X && X.live; if (!L) return "";
+    const t = L.asof ? L.asof.slice(11, 16) : "";
+    return L.intraday ? `<span class="live-b">장중 잠정 · ${esc(t)} KST · 장 진행 ${L.progress}%</span>` : `<span class="live-b done">마감 확정${t ? " · " + esc(t) + " KST 갱신" : ""}</span>`;
+  };
   let hlKind = STORE.get("hlKind", "h52"), hlIdx = STORE.get("hlIdx", "all");
   const HL_LABEL = { h52: "52주 신고가", h30: "30주 신고가", l52: "52주 신저가", l30: "30주 신저가" };
   function highsLows() {
@@ -279,7 +284,7 @@
     if (!X || !X.lists) { sum.innerHTML = ""; box.innerHTML = `<p class="empty">신고가·신저가 데이터를 아직 받지 못했습니다. 다음 미국 장 마감 갱신 때 채워집니다.</p>`; return; }
     const hist = X.history || [];
     const net = hist.map((h) => h.h52 - h.l52);
-    sum.innerHTML = `<div class="kv"><span class="k">기준일 (미국)</span><span class="v num">${esc(X.date)}</span></div>` +
+    sum.innerHTML = `<div class="kv"><span class="k">기준일 (미국)</span><span class="v num">${esc(X.date)}</span>${liveTag(X)}</div>` +
       ["h52", "h30", "l52", "l30"].map((k) => `<div class="kv"><span class="k">${HL_LABEL[k]}</span><span class="v num ${k[0] === "h" ? "up" : "down"}">${X.counts[k]}</span></div>`).join("") +
       `<div class="kv"><span class="k">52주 순신고가 추이 (${hist.length}일)</span><span class="v">${net.length > 1 ? spark(net, 110, 30) : `<span class="num ${cls(net[0])}">${net[0] > 0 ? "+" : ""}${net[0] ?? "—"}</span>`}</span></div>`;
     const rows = (X.lists[hlKind] || []).filter((r) => hlIdx === "all" || r.idx.includes(hlIdx));
@@ -302,7 +307,7 @@
     const X = D.vol; const box = $("#vol-body"), sum = $("#vol-sum"), note = $("#vol-note");
     if (!X || !X.rows) { sum.innerHTML = ""; note.innerHTML = ""; box.innerHTML = `<p class="empty">거래량 급증 데이터를 아직 받지 못했습니다. 다음 미국 장 마감 갱신 때 채워집니다.</p>`; return; }
     const hist = X.history || [];
-    sum.innerHTML = `<div class="kv"><span class="k">기준일 (미국)</span><span class="v num">${esc(X.date)}</span></div>` +
+    sum.innerHTML = `<div class="kv"><span class="k">기준일 (미국)</span><span class="v num">${esc(X.date)}</span>${liveTag(X)}</div>` +
       `<div class="kv"><span class="k">급증 종목</span><span class="v num">${X.counts.all}</span></div>` +
       `<div class="kv"><span class="k">상승 동반</span><span class="v num up">${X.counts.up}</span></div>` +
       `<div class="kv"><span class="k">하락 동반</span><span class="v num down">${X.counts.down}</span></div>` +

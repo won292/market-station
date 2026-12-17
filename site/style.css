@@ -237,3 +237,5 @@ html { scroll-behavior: smooth; }
 .vbar i { display: block; height: 100%; background: var(--muted); }
 .vbar i.up { background: var(--up); } .vbar i.down { background: var(--down); }
 .vol-warn { font-size: 13px; border-left: 3px solid var(--accent); background: var(--soft); padding: 8px 12px; margin: 0 0 12px; }
+.live-b { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--up); border: 1px solid currentColor; border-radius: 99px; padding: 0 7px; width: fit-content; }
+.live-b.done { color: var(--muted); }
