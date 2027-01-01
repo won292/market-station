@@ -58,6 +58,22 @@ def read_json(name: str) -> dict | None:
     return None
 
 
+def daily_index(df):
+    """일봉 인덱스를 '날짜'로 통일하고 같은 날짜가 여러 줄이면 하나로 합침.
+    장 마감 직후 야후가 당일 봉 시각을 종목마다 다르게(자정/마지막 체결 시각, 시간대 유무) 주면
+    같은 날이 두 줄로 쪼개져 마지막 거래일을 놓치는 문제가 있었음."""
+    import pandas as pd
+
+    if df is None or df.empty:
+        return df
+    idx = pd.to_datetime(df.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    df = df.copy()
+    df.index = idx.normalize()
+    return df.groupby(level=0).last().sort_index()  # 날짜별로 비어 있지 않은 마지막 값
+
+
 def download_closes(tickers: list[str], period: str = "14mo"):
     """여러 종목 일봉 종가를 한 번에 받아 DataFrame(열=티커)으로 반환."""
     import pandas as pd
@@ -83,7 +99,7 @@ def download_closes(tickers: list[str], period: str = "14mo"):
         return pd.DataFrame()
     out = pd.concat(frames, axis=1)
     out = out.loc[:, ~out.columns.duplicated()]
-    return out.sort_index()
+    return daily_index(out)
 
 
 def pct(a, b):

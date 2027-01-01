@@ -18,7 +18,7 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
-from common import now_kst, read_json, us_session, write_json
+from common import daily_index, now_kst, read_json, us_session, write_json
 
 WINDOWS = {"52w": 252, "30w": 150}
 HIST_KEEP = 120  # 폭(breadth) 기록 보관 일수
@@ -115,7 +115,7 @@ def download_ohlcv(tickers: list[str]) -> dict[str, pd.DataFrame]:
     res = {}
     for k, frames in out.items():
         x = pd.concat(frames, axis=1) if frames else pd.DataFrame()
-        res[k] = x.loc[:, ~x.columns.duplicated()].sort_index()
+        res[k] = daily_index(x.loc[:, ~x.columns.duplicated()])
     return res
 
 
@@ -182,6 +182,9 @@ def run():
     date = pd.Timestamp(last).date().isoformat()
     counts = {k: len(v) for k, v in lists.items()}
     prev = read_json("highs_lows.json") or {}
+    if not prev.get("sample") and prev.get("date", "") > date:
+        # 데이터가 덜 들어와 더 이전 거래일로 계산된 경우: 최신 결과를 되돌리지 않음
+        raise RuntimeError(f"계산된 거래일 {date}가 기존 {prev['date']}보다 이전 — 저장하지 않음")
     hist = [x for x in prev.get("history", []) if x.get("date") != date and not prev.get("sample")]
     hist.append({"date": date, **counts})
     hist = sorted(hist, key=lambda x: x["date"])[-HIST_KEEP:]
