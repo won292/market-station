@@ -113,7 +113,17 @@
     h = h.map((r) => ({ ...r, _t: Date.parse(r.at) })).filter((r) => r._t >= t0 && !isNaN(r._t));
     const n = h.length;
     if (n < 2) return `<p class="empty">추이는 갱신이 쌓이면 그려집니다.</p>`;
-    const xt = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+    // 매달을 1~10일 · 10~20일 · 20일~다음 달 1일 세 칸으로 같은 너비로 나눔 (달 길이와 상관없이)
+    const m0y = nowK.getUTCFullYear(), m0m = nowK.getUTCMonth() - 3;
+    const slot = (t) => {
+      const d = new Date(t + KST), yy = d.getUTCFullYear(), mo = d.getUTCMonth();
+      const b = [kDate(yy, mo, 1), kDate(yy, mo, 10), kDate(yy, mo, 20), kDate(yy, mo + 1, 1)];
+      const seg = t < b[1] ? 0 : t < b[2] ? 1 : 2;
+      const months = (yy - m0y) * 12 + (mo - m0m);
+      return months * 3 + seg + (t - b[seg]) / (b[seg + 1] - b[seg]);
+    };
+    const span = slot(t1);
+    const xt = (t) => L + (slot(t) / span) * (W - L - R);
     const x = (i) => xt(h[i]._t);
     const y = (v) => T + (1 - v / 100) * (H - T - B);
     const pts = (k) => h.map((r, i) => (r[k] == null ? null : [x(i), y(r[k])])).filter(Boolean);
