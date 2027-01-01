@@ -164,7 +164,7 @@ def get_caps(tickers: list[str], prev: dict) -> dict:
     refresh = now_kst().weekday() == 0 or not prev
     caps = dict(prev or {})
     for t in tickers:
-        if refresh or t not in caps:
+        if refresh or not caps.get(t) or caps.get(t, 0) <= 1:
             mc = market_cap(t)
             if mc:
                 caps[t] = mc

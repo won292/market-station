@@ -13,7 +13,10 @@ import pandas as pd
 
 from common import now_kst, read_json, write_json
 
-UA = {"User-Agent": "Mozilla/5.0 (market-station; github actions)"}
+UA = {"User-Agent": "market-station/1.0 (personal market board; https://github.com/won292/market-station)"}
+# 위키 표를 못 받을 때 쓰는 다우 30 예비 목록 (2024-11 구성 기준)
+DOW_FALLBACK = ["AAPL", "AMGN", "AMZN", "AXP", "BA", "CAT", "CRM", "CSCO", "CVX", "DIS", "GS", "HD", "HON", "IBM",
+                "JNJ", "JPM", "KO", "MCD", "MMM", "MRK", "MSFT", "NKE", "NVDA", "PG", "SHW", "TRV", "UNH", "V", "VZ", "WMT"]
 CACHE = "heatmap_members.json"
 
 SECTOR_KO = {
@@ -28,9 +31,17 @@ SECTOR_KO = {
 
 
 def _html(url: str) -> str:
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8", "replace")
+    import time
+    last = None
+    for attempt in range(3):  # 위키백과가 연속 요청을 잠시 막는 경우 대비
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read().decode("utf-8", "replace")
+        except Exception as e:
+            last = e
+            time.sleep(4 * (attempt + 1))
+    raise last
 
 
 def _yahoo(t) -> str:
@@ -77,11 +88,14 @@ def fetch_lists() -> dict:
         res["sp500"] = _rows(t, tk)
     except Exception as e:
         print(f"  ! S&P 500 구성 실패: {e}")
+    import time
+    time.sleep(2)
     try:
         t, tk = _table("https://en.wikipedia.org/wiki/Nasdaq-100", ("Ticker", "Symbol"), 90)
         res["ndx"] = _rows(t, tk, ("Company", "Security"))
     except Exception as e:
         print(f"  ! 나스닥100 구성 실패: {e}")
+    time.sleep(2)
     try:
         t, tk = _table("https://en.wikipedia.org/wiki/Dow_Jones_Industrial_Average", ("Symbol",), 28)
         res["dow"] = _rows(t.head(30), tk, ("Company",))
@@ -129,6 +143,16 @@ def members() -> dict:
                     cur["ind"] = r["ind"]
             elif r["ind"] and not cur.get("ind"):
                 cur["ind"] = r["ind"]
+
+    # 표를 한 번도 못 받은 지수는 예비 목록 사용
+    if not lists.get("ndx"):
+        hl = read_json("index_members.json") or {}
+        if len(hl.get("ndx", [])) >= 95:
+            lists["ndx"] = [r[0] for r in hl["ndx"]]
+            print("  · 나스닥100: 신고가 메뉴의 구성종목 목록 사용")
+    if not lists.get("dow"):
+        lists["dow"] = list(DOW_FALLBACK)
+        print("  · 다우30: 예비 목록 사용")
 
     want = sorted({t for v in lists.values() for t in v})
     # 섹터·업종이 빈 종목은 야후로 한 번만 보충
