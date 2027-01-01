@@ -1,6 +1,8 @@
 /* 마켓 계측소 — 화면 렌더링. 데이터는 data/*.json(자동 갱신)과 content/*.json(직접 편집)에서 읽습니다. */
 (() => {
   "use strict";
+  // Cloudflare Worker 주소 (예: "https://market-station.아이디.workers.dev"). 비워 두면 '열 때 갱신'을 쓰지 않습니다.
+  const WORKER_URL = "";
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -367,8 +369,41 @@
     matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => rerender.forEach((f) => f()));
     new MutationObserver(() => rerender.forEach((f) => f())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     if (!(btcD && btcD.sample)) { pollBTC(); setInterval(pollBTC, 5 * 60e3); }
-    // 페이지를 열어 둔 동안 10분마다 새 데이터 확인
-    if (!window.__DATA__) setInterval(async () => { const s = await load("data/status.json"); if (s && JSON.stringify(s) !== JSON.stringify(D.status)) location.reload(); }, 10 * 60e3);
+    if (!window.__DATA__) liveRefresh();
+  }
+
+  /* ── 장중: 열 때 갱신 요청 + 새 데이터 확인 ── */
+  function usOpenNow() {
+    const o = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, weekday: "short", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+    const m = (Number(o.hour) % 24) * 60 + Number(o.minute);
+    return !["Sat", "Sun"].includes(o.weekday) && m >= 570 && m < 960;
+  }
+  function pill(text) {
+    let el = $("#live-pill");
+    if (!el) { el = document.createElement("span"); el.id = "live-pill"; el.className = "live-pill"; $("#stamp").after(el); }
+    el.hidden = !text; el.textContent = text || "";
+  }
+  async function checkNew() {
+    const s = await load("data/status.json");
+    if (s && JSON.stringify(s) !== JSON.stringify(D.status)) { location.reload(); return true; }
+    return false;
+  }
+  async function liveRefresh() {
+    const open = usOpenNow();
+    if (open && WORKER_URL) {
+      try {
+        const r = await fetch(WORKER_URL.replace(/\/$/, "") + "/refresh", { cache: "no-store" });
+        const j = await r.json();
+        if (j.state === "started" || j.state === "running") {
+          pill("장중 갱신 중 · 3~5분 뒤 자동 반영");
+          // 30초마다 10분간 확인
+          let n = 0; const t = setInterval(async () => { if ((await checkNew()) || ++n >= 20) { clearInterval(t); pill(""); } }, 30e3);
+        } else if (j.state === "fresh") pill("장중 · 최근 10분 내 갱신됨");
+        else if (j.state === "error") pill("갱신 요청 실패 · 예약 갱신은 계속됩니다");
+      } catch { /* Worker에 닿지 못해도 화면은 그대로 */ }
+    } else if (open) pill("장중");
+    // 열어 둔 동안: 장중 2분, 그 외 10분마다 새 데이터 확인
+    setInterval(checkNew, (open ? 2 : 10) * 60e3);
   }
   boot();
 })();

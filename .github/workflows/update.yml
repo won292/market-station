@@ -1,17 +1,16 @@
 # 데이터 자동 갱신 + 사이트 배포 (GitHub Pages)
-# 시각은 UTC 기준. GitHub 예약 실행은 보통 5~20분 늦게 시작될 수 있습니다.
+# 정시 실행은 Cloudflare Worker(cloudflare/worker.js)가 workflow_dispatch로 호출합니다.
+# 아래 schedule 두 줄은 Worker가 멈췄을 때를 대비한 하루 1회 예비 실행입니다 (GitHub 예약은 몇 시간씩 늦을 수 있음).
 name: 데이터 갱신
 
 on:
   schedule:
     - cron: "16 21 * * 1-5"   # 06:16 KST (화~토) — 미국 장 마감 후
     - cron: "46 6 * * 1-5"    # 15:46 KST (월~금) — 한국 장 마감 후
-    - cron: "7 * * * *"       # 매시 07분 — 비트코인 청산맵
-    - cron: "23,53 13-21 * * 1-5"  # 미국 장중 30분마다 (22:23~06:53 KST, 장 시간 외 실행은 스크립트가 건너뜀)
   workflow_dispatch:
     inputs:
       mode:
-        description: "갱신 범위 (all / us / kr / btc / hl / live)"
+        description: "갱신 범위 (all / us / kr / btc / hl / live, 쉼표로 여러 개 가능)"
         default: "all"
   push:
     branches: [main]
@@ -39,8 +38,6 @@ jobs:
           case "${{ github.event_name }}:${{ github.event.schedule }}" in
             "schedule:16 21 * * 1-5") echo "mode=us"  >> $GITHUB_OUTPUT ;;
             "schedule:46 6 * * 1-5")  echo "mode=kr"  >> $GITHUB_OUTPUT ;;
-            "schedule:7 * * * *")     echo "mode=btc" >> $GITHUB_OUTPUT ;;
-            "schedule:23,53 13-21 * * 1-5") echo "mode=live" >> $GITHUB_OUTPUT ;;
             "workflow_dispatch:"*)    echo "mode=${{ github.event.inputs.mode || 'all' }}" >> $GITHUB_OUTPUT ;;
             *)                        echo "mode=none" >> $GITHUB_OUTPUT ;;
           esac

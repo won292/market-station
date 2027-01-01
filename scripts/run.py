@@ -118,4 +118,7 @@ def main(mode: str):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "all")
+    # 쉼표로 여러 범위를 한 번에 실행 가능 (예: live,btc)
+    for m in (sys.argv[1] if len(sys.argv) > 1 else "all").split(","):
+        if m.strip():
+            main(m.strip())
