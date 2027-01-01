@@ -124,7 +124,7 @@
       s.children.forEach((n, i) => {
         const t = n.data, w = n.x1 - n.x0, h = n.y1 - n.y0, v = t[hmPer], bg = heatColor(v);
         const fs = Math.max(9, Math.min(22, Math.sqrt(w * h) / 5.5));
-        const label = w > 34 && h > 24 ? `<b style="font-size:${fs}px">${esc(t.name.length > 8 && w < 90 ? t.t.replace(/\.(KS|KQ)$/, "") : t.name)}</b>${h > 36 ? `<span style="font-size:${Math.max(9, fs * 0.72)}px">${sgn(v, 1)}</span>` : ""}` : "";
+        const label = w > 34 && h > 24 ? `<b style="font-size:${fs}px">${esc(t.name.length > 8 && w < 90 ? t.t.replace(/\.(KS|KQ)$/, "") : t.name)}</b>${h > 36 ? `<span style="font-size:${Math.max(9, fs * 0.72)}px">${sgn(v, 2)}</span>` : ""}` : "";
         const g = t.group ? ` g" style="--gc:var(${GROUP_VAR[t.group]});` : `" style="`;
         html += `<div class="tile${g}left:${n.x0}px;top:${n.y0}px;width:${w}px;height:${h}px;background:${bg};color:${lum(bg) > 0.55 ? "#111" : "#fff"}" data-k="${esc(hmMkt)}:${esc(s.data.name)}:${i}">${label}</div>`;
       });
