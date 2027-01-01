@@ -105,7 +105,7 @@
     const host = $("#thermo-body");
     const W = Math.max(280, Math.round(((host && host.clientWidth) || 800) * 1));
     const H = 360, L = 44, R = 44, T = 14, B = 26;  // 좌우 여백 동일
-    // 가로축 = 3달 전 1일 ~ 오늘 (한국시간), 매달 1·10·20일 눈금
+    // 가로축 = 3달 전 1일 ~ 오늘 (한국시간), 5일 간격 눈금
     const DAY = 864e5, KST = 9 * 3600e3, t1 = Date.now();
     const nowK = new Date(t1 + KST);
     const kDate = (y, mo, d) => Date.UTC(y, mo, d) - KST;  // 한국시간 그날 0시
@@ -139,22 +139,22 @@
       body += `<circle cx="${e[0]}" cy="${e[1]}" r="3.5" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`;
       body += `<text x="${e[0] + 8}" y="${e[1] + 4}" font-size="11" font-weight="600" fill="${c}" font-family="var(--f-num)">${val == null ? "" : Math.round(val) + "°"}</text>`;
     });
-    // 매달 1·10·20일 눈금 (이번 달은 지난 날짜까지만) + 오른쪽 끝 '오늘'
+    // 매달 5일 간격 눈금, 15·30일은 굵게 (이번 달은 지난 날짜까지만) + 오른쪽 끝 '오늘'
     let ticks = "";
     const tickAt = (t, label, anchor, strong) => {
       const xx = xt(t);
-      ticks += `<line x1="${xx}" x2="${xx}" y1="${y(100)}" y2="${y(0) + 4}" stroke="var(--line)" stroke-width="1" opacity="${strong ? 0.9 : 0.5}" shape-rendering="crispEdges"/>`;
+      ticks += `<line x1="${xx}" x2="${xx}" y1="${y(100)}" y2="${y(0) + 4}" stroke="${strong ? "var(--muted)" : "var(--line)"}" stroke-width="${strong ? 1.5 : 1}" opacity="${strong ? 0.45 : 0.55}"/>`;
       if (label) ticks += `<text x="${xx}" y="${H - 7}" text-anchor="${anchor}" font-size="10" fill="var(--muted)" font-family="var(--f-num)" ${strong ? 'font-weight="600"' : ""}>${label}</text>`;
     };
     const xEnd = xt(t1);
     for (let k = 0; k <= 3; k++) {
       const yy = nowK.getUTCFullYear(), mo = nowK.getUTCMonth() - 3 + k;
-      for (const d of [1, 10, 20]) {
+      for (const d of [5, 10, 15, 20, 25, 30]) {
         const t = kDate(yy, mo, d);
-        if (t > t1) continue;
-        const m = new Date(t + KST).getUTCMonth() + 1;
+        const dt = new Date(t + KST);
+        if (t > t1 || dt.getUTCDate() !== d) continue;  // 아직 안 온 날, 2월 30일 같은 없는 날은 건너뜀
         const nearEnd = xEnd - xt(t) < 34;  // '오늘' 글자와 겹치면 숫자 생략
-        tickAt(t, nearEnd ? "" : `${m}/${d}`, t === t0 ? "start" : "middle", d === 1);
+        tickAt(t, nearEnd ? "" : `${dt.getUTCMonth() + 1}/${d}`, "middle", d === 15 || d === 30);
       }
     }
     tickAt(t1, "오늘", "end", true);
