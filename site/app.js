@@ -91,15 +91,21 @@
     const idx = b.indices.map((i) => `<div class="idx"><span class="n">${esc(i.name)}</span><span class="v">${price(i.last)}</span><span class="c ${cls(i.chg1d)}">${sgn(i.chg1d)} <span class="flat">1주 ${sgn(i.chg1w, 1)}</span></span>${spark(i.spark)}</div>`).join("");
     box.innerHTML = `<div class="thermo"><div class="thermo-fig">${thermoSVG(b.temp)}<div><div class="t num">${fmt(b.temp, 0)}°</div><div class="l">${esc(b.label)}</div><div class="l num">기준일 ${esc(b.asof)}</div></div></div>
       <div class="gauges">${gauges}</div><div class="idx-col"><h3 class="sub">주요 지표</h3><div class="idx-grid">${idx}</div></div></div>
-      <div class="hist"><h3>체온 추이 (갱신 시점별)</h3>${histSVG(T.history || [])}<div class="legend"><span><i style="background:var(--accent)"></i>미국</span><span><i style="background:var(--g-lead)"></i>한국</span><span>20 이하 공포 · 80 이상 과열</span></div></div>`;
+      <div class="hist"><h3>체온 추이 (최근 3개월)</h3>${histSVG(T.history || [])}<div class="legend"><span><i style="background:var(--accent)"></i>미국</span><span><i style="background:var(--g-lead)"></i>한국</span><span>20 이하 공포 · 80 이상 과열</span></div></div>`;
   }
   function histSVG(h) {
     if (h.length < 2) return `<p class="empty">추이는 갱신이 쌓이면 그려집니다.</p>`;
     // 실제 표시 폭에 맞춰 그려서 글씨·선이 늘어나지 않게 함 (폭은 섹션의 80%)
     const host = $("#thermo-body");
     const W = Math.max(280, Math.round(((host && host.clientWidth) || 800) * (innerWidth < 640 ? 1 : 0.8)));
-    const H = 360, L = 30, R = 46, T = 14, B = 26, n = h.length;
-    const x = (i) => L + (i / (n - 1)) * (W - L - R);
+    const H = 360, L = 30, R = 46, T = 14, B = 26;
+    // 가로축 = 날짜 (최근 3개월), 10일 간격 눈금
+    const DAY = 864e5, t1 = Date.now(), t0 = t1 - 90 * DAY;
+    h = h.map((r) => ({ ...r, _t: Date.parse(r.at) })).filter((r) => r._t >= t0 && !isNaN(r._t));
+    const n = h.length;
+    if (n < 2) return `<p class="empty">최근 3개월 추이는 갱신이 쌓이면 그려집니다.</p>`;
+    const xt = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+    const x = (i) => xt(h[i]._t);
     const y = (v) => T + (1 - v / 100) * (H - T - B);
     const pts = (k) => h.map((r, i) => (r[k] == null ? null : [x(i), y(r[k])])).filter(Boolean);
     const path = (p) => (window.d3 ? d3.line().curve(d3.curveMonotoneX)(p) : "M" + p.map((q) => q.map((v) => v.toFixed(1)).join(",")).join("L"));
@@ -124,8 +130,15 @@
       body += `<circle cx="${e[0]}" cy="${e[1]}" r="3.5" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`;
       body += `<text x="${e[0] + 8}" y="${e[1] + 4}" font-size="11" font-weight="600" fill="${c}" font-family="var(--f-num)">${val == null ? "" : Math.round(val) + "°"}</text>`;
     });
-    const lab = (i, anchor) => `<text x="${x(i)}" y="${H - 7}" text-anchor="${anchor}" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${esc(String(h[i].at || "").slice(5, 10).replace("-", "/"))}</text>`;
-    body += lab(0, "start") + (n > 4 ? lab(Math.floor((n - 1) / 2), "middle") : "") + lab(n - 1, "end");
+    // 10일 간격 세로 눈금 + 날짜 (오늘 기준으로 거꾸로)
+    const md = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+    let ticks = "";
+    for (let k = 0; k <= 9; k++) {
+      const t = t1 - k * 10 * DAY, xx = xt(t);
+      ticks += `<line x1="${xx}" x2="${xx}" y1="${y(100)}" y2="${y(0) + 4}" stroke="var(--line)" stroke-width="1" opacity="${k ? 0.55 : 0.9}" shape-rendering="crispEdges"/>`;
+      ticks += `<text x="${xx}" y="${H - 7}" text-anchor="${k === 0 ? "end" : k === 9 ? "start" : "middle"}" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${k === 0 ? "오늘" : md(t)}</text>`;
+    }
+    body = ticks + body;
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="체온 추이"><defs>${defs}</defs>${body}</svg>`;
   }
 

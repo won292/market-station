@@ -233,7 +233,7 @@ def run(which: str = "all"):
             "indices": index_snapshot(closes, KR_INDICES),
             "asof": str(closes["^KS11"].dropna().index[-1].date()),
         }
-    # 추이 기록 (최근 60회)
+    # 추이 기록 (하루 1개, 최근 120일)
     hist = old_t.get("history", [])
     from common import now_kst
     today = now_kst().date().isoformat()
@@ -241,7 +241,7 @@ def run(which: str = "all"):
         hist.pop()  # 같은 날 여러 번 갱신되면 마지막 값만 남김
     hist.append({"at": now_kst().isoformat(timespec="minutes"),
                  "us": (thermo["us"] or {}).get("temp"), "kr": (thermo["kr"] or {}).get("temp")})
-    thermo["history"] = hist[-60:]
+    thermo["history"] = hist[-120:]
     write_json("thermometer.json", thermo)
 
     tag = {t: g for g, ts in groups.items() for t in ts}
