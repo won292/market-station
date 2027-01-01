@@ -146,7 +146,8 @@
         (g.children || []).forEach((n) => {
           const t = n.data, w = n.x1 - n.x0, h = n.y1 - n.y0, v = t[hmPer], bg = heatColor(v);
           const code = INDEX_TABS.has(hmMkt) || hmMkt === "etf" ? t.t : t.name;
-          const fs = Math.max(8, Math.min(24, w / (Math.max(3, code.length) * 0.72), h / 2.6));
+          // 글씨 크기 = 타일 면적에 비례 (큰 종목일수록 크게), 단 타일 폭·높이를 넘지 않게
+          const fs = Math.max(8, Math.min(52, Math.sqrt(w * h) / 5.6, w / (Math.max(3, code.length) * 0.64), h / 2.5));
           const showCode = w >= 18 && h >= 11 && fs >= 8;
           const showPct = showCode && h >= fs * 2.2 && w >= 30;
           const label = showCode ? `<b${fs < 13 ? ' class="sm"' : ""} style="font-size:${fs.toFixed(1)}px">${esc(code)}</b>${showPct ? `<span style="font-size:${Math.max(8, fs * 0.58).toFixed(1)}px">${sgn(v, 2)}</span>` : ""}` : "";
