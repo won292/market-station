@@ -100,6 +100,30 @@ def thermo_block(idx: pd.Series, breadth_pct, vol_value=None, vol_kind="VIX") ->
     return {"temp": temp, "label": temp_label(temp), "parts": parts}
 
 
+def thermo_series(idx: pd.Series, members: pd.DataFrame, vol: pd.Series | None = None) -> pd.Series:
+    """날짜별 체온을 한꺼번에 계산 (thermo_block 과 같은 기준). 과거 추이 그래프를 채우는 데 사용."""
+    s = idx.dropna()
+    d = s.diff()
+    up = d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
+    dn = (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+    r = 100 - 100 / (1 + up / dn.replace(0, np.nan))
+    from_high = (s / s.rolling(252, min_periods=252).max() - 1) * 100
+    vs200 = (s / s.rolling(200, min_periods=200).mean() - 1) * 100
+    mom20 = (s / s.shift(20) - 1) * 100
+    m = members.reindex(s.index).ffill(limit=3)
+    ma50 = m.rolling(50, min_periods=50).mean()
+    valid = ma50.notna() & m.notna()
+    br = ((m > ma50) & valid).sum(axis=1) / valid.sum(axis=1).replace(0, np.nan) * 100
+
+    def sc(x, lo, hi):
+        return ((x - lo) / (hi - lo) * 100).clip(0, 100)
+
+    parts = [sc(r, 25, 80), sc(from_high, -20, 0), sc(vs200, -10, 15), sc(mom20, -10, 10), sc(br, 20, 85)]
+    if vol is not None:
+        parts.append(sc(-vol.reindex(s.index).ffill(limit=3), -35, -12))
+    return pd.concat(parts, axis=1).mean(axis=1, skipna=True).round(1)
+
+
 def temp_label(t):
     if t is None:
         return "데이터 없음"
@@ -208,7 +232,7 @@ def run(which: str = "all"):
     idx = [t for t, _ in US_INDICES + KR_INDICES]
 
     print("· 시세 다운로드")
-    closes = download_closes(us_all + kp + etf + extra + idx)
+    closes = download_closes(us_all + kp + etf + extra + idx, period="2y")  # 체온 추이 재계산에 2년치 필요
     if closes.empty:
         raise RuntimeError("시세를 받지 못했습니다")
     # 마지막 행이 대부분 비어 있으면(한쪽 시장만 열린 날) 종목별 dropna로 처리되므로 그대로 둠
@@ -233,15 +257,34 @@ def run(which: str = "all"):
             "indices": index_snapshot(closes, KR_INDICES),
             "asof": str(closes["^KS11"].dropna().index[-1].date()),
         }
-    # 추이 기록 (하루 1개, 최근 120일)
-    hist = old_t.get("history", [])
+    # 추이: 과거 시세로 날짜별 체온을 다시 계산해 최근 약 4개월을 채움 (오늘 값은 방금 계산한 체온)
     from common import now_kst
+    hist_map: dict[str, dict] = {}
+    try:
+        if "^GSPC" in closes:
+            us_s = thermo_series(closes["^GSPC"], closes[[t for t in sp if t in closes]],
+                                 closes["^VIX"] if "^VIX" in closes else None)
+            for dt, v in us_s.dropna().iloc[-90:].items():
+                hist_map.setdefault(str(dt.date()), {})["us"] = float(v)
+        if "^KS11" in closes:
+            kr_s = thermo_series(closes["^KS11"], closes[[t for t in kp if t in closes]])
+            for dt, v in kr_s.dropna().iloc[-90:].items():
+                hist_map.setdefault(str(dt.date()), {})["kr"] = float(v)
+    except Exception as e:
+        print(f"  ! 체온 추이 재계산 실패: {e}")
+    if not hist_map:  # 재계산이 안 되면 기존 기록 유지
+        for r in old_t.get("history", []):
+            hist_map[str(r.get("at", ""))[:10]] = {k: r.get(k) for k in ("us", "kr")}
     today = now_kst().date().isoformat()
-    if hist and str(hist[-1].get("at", ""))[:10] == today:
-        hist.pop()  # 같은 날 여러 번 갱신되면 마지막 값만 남김
-    hist.append({"at": now_kst().isoformat(timespec="minutes"),
-                 "us": (thermo["us"] or {}).get("temp"), "kr": (thermo["kr"] or {}).get("temp")})
-    thermo["history"] = hist[-120:]
+    cur = hist_map.setdefault(today, {})
+    for k in ("us", "kr"):
+        if (thermo.get(k) or {}).get("asof") == today or k not in cur:
+            if (thermo.get(k) or {}).get("temp") is not None and (thermo[k].get("asof") == today):
+                cur[k] = thermo[k]["temp"]
+    if not cur:
+        hist_map.pop(today)
+    thermo["history"] = [{"at": f"{d}T12:00+09:00", "us": v.get("us"), "kr": v.get("kr")}
+                         for d, v in sorted(hist_map.items())][-130:]
     write_json("thermometer.json", thermo)
 
     tag = {t: g for g, ts in groups.items() for t in ts}
