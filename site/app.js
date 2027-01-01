@@ -146,10 +146,10 @@
         (g.children || []).forEach((n) => {
           const t = n.data, w = n.x1 - n.x0, h = n.y1 - n.y0, v = t[hmPer], bg = heatColor(v);
           const code = INDEX_TABS.has(hmMkt) || hmMkt === "etf" ? t.t : t.name;
-          const fs = Math.max(8, Math.min(30, w / (Math.max(3, code.length) * 0.66), h / 2.3));
+          const fs = Math.max(8, Math.min(24, w / (Math.max(3, code.length) * 0.72), h / 2.6));
           const showCode = w >= 18 && h >= 11 && fs >= 8;
           const showPct = showCode && h >= fs * 2.2 && w >= 30;
-          const label = showCode ? `<b style="font-size:${fs.toFixed(1)}px">${esc(code)}</b>${showPct ? `<span style="font-size:${Math.max(8, fs * 0.62).toFixed(1)}px">${sgn(v, 2)}</span>` : ""}` : "";
+          const label = showCode ? `<b${fs < 13 ? ' class="sm"' : ""} style="font-size:${fs.toFixed(1)}px">${esc(code)}</b>${showPct ? `<span style="font-size:${Math.max(8, fs * 0.58).toFixed(1)}px">${sgn(v, 2)}</span>` : ""}` : "";
           const g2 = t.group ? ` g" style="--gc:var(${GROUP_VAR[t.group]});` : `" style="`;
           html += `<div class="tile${g2}left:${n.x0}px;top:${n.y0}px;width:${w}px;height:${h}px;background:${bg}" data-i="${t._i}">${label}</div>`;
         });
