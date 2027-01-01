@@ -117,8 +117,31 @@ def main(mode: str):
     write_json("status.json", status)
 
 
+# 한글 자판 상태로 입력한 값(예: ㅏㄱ → kr)을 영문으로 되돌림
+_KO = dict(zip("ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡㅃㅉㄸㄲㅆㅒㅖ",
+               "qwertyuiopasdfghjklzxcvbnmqwertop"))
+_KO.update({"ㅘ": "hk", "ㅙ": "ho", "ㅚ": "hl", "ㅝ": "nj", "ㅞ": "np", "ㅟ": "nl", "ㅢ": "ml",
+            "ㄳ": "rt", "ㄵ": "sw", "ㄶ": "sg", "ㄺ": "fr", "ㄻ": "fa", "ㄼ": "fq", "ㄽ": "ft",
+            "ㄾ": "fx", "ㄿ": "fv", "ㅀ": "fg", "ㅄ": "qt"})
+_L = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+_V = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+_T = ["", *"ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"]
+
+
+def from_korean_keyboard(text: str) -> str:
+    out = []
+    for ch in text:
+        o = ord(ch)
+        if 0xAC00 <= o <= 0xD7A3:  # 완성형 글자는 자모로 분해
+            i = o - 0xAC00
+            ch = _L[i // 588] + _V[(i % 588) // 28] + _T[i % 28]
+        out.append("".join(_KO.get(c, c) for c in ch))
+    return "".join(out).lower()
+
+
 if __name__ == "__main__":
     # 쉼표로 여러 범위를 한 번에 실행 가능 (예: live,btc)
-    for m in (sys.argv[1] if len(sys.argv) > 1 else "all").split(","):
+    arg = from_korean_keyboard(sys.argv[1] if len(sys.argv) > 1 else "all")
+    for m in arg.split(","):
         if m.strip():
             main(m.strip())
