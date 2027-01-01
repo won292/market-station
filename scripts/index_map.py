@@ -115,13 +115,29 @@ def _yahoo_info(t: str):
 
 
 def _shares(t: str):
+    """(상장주식수, 거래소 코드) — 거래소는 네이버페이 증권 링크용 (NMS=나스닥, NYQ=뉴욕 등)."""
     import yfinance as yf
     try:
         fi = yf.Ticker(t).fast_info
         v = fi.get("shares") if hasattr(fi, "get") else fi.shares
-        return float(v) if v else None
+        ex = fi.get("exchange") if hasattr(fi, "get") else fi.exchange
+        return (float(v) if v else None), (str(ex) if ex else None)
     except Exception:
-        return None
+        return None, None
+
+
+NASDAQ = {"NMS", "NGM", "NCM", "NAS", "NASDAQ"}
+AMEX = {"ASE", "AMEX", "PCX", "BTS", "NYSEARCA"}
+
+
+def naver_code(t: str, exch: str | None) -> str:
+    """네이버페이 증권 해외종목 코드: 나스닥은 .O, 아멕스·아카는 .K, 뉴욕은 접미사 없음. BRK-B → BRKb."""
+    base = t.split("-")[0] + (t.split("-")[1].lower() if "-" in t else "")
+    if exch in NASDAQ:
+        return base + ".O"
+    if exch in AMEX:
+        return base + ".K"
+    return base
 
 
 def members() -> dict:
@@ -167,16 +183,20 @@ def members() -> dict:
     # 주식수: 월요일이거나 없는 종목만
     monday = now_kst().weekday() == 0 and cache.get("shares_day") != now_kst().date().isoformat()
     n_new = 0
-    todo = [t for t in want if monday or not info[t].get("shares")]
+    todo = [t for t in want if monday or not info[t].get("shares") or not info[t].get("exch")]
     with ThreadPoolExecutor(8) as ex:
-        for t, sh in zip(todo, ex.map(_shares, todo)):
+        for t, (sh, exch) in zip(todo, ex.map(_shares, todo)):
             if sh:
                 info[t]["shares"] = sh
                 n_new += 1
+            if exch:
+                info[t]["exch"] = exch
     out = {"_설명": "히트맵 구성종목·업종·주식수 캐시 (자동 생성)", "lists": lists,
            "info": {t: info[t] for t in want}}
     out["shares_day"] = now_kst().date().isoformat() if monday else cache.get("shares_day")
     write_json(CACHE, out)
+    # 화면에서 종목 링크를 네이버페이 증권으로 보낼 때 쓰는 코드표
+    write_json("naver_codes.json", {"codes": {t: naver_code(t, info[t].get("exch")) for t in want if info[t].get("exch")}})
     print(f"  히트맵 구성: S&P500 {len(lists.get('sp500', []))} · 다우 {len(lists.get('dow', []))} · "
           f"나스닥100 {len(lists.get('ndx', []))} · 주식수 갱신 {n_new}")
     return out

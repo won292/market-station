@@ -52,6 +52,12 @@
   function showTip(html, e) { tip.innerHTML = html; tip.hidden = false; const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); const y = e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16; tip.style.left = x + "px"; tip.style.top = y + "px"; }
   function hideTip() { tip.hidden = true; }
 
+  // 종목 링크: 네이버페이 증권 (거래소 코드를 아직 모르면 네이버 검색)
+  function nvLink(t) {
+    const c = D.naver && D.naver.codes && D.naver.codes[t];
+    return c ? `https://m.stock.naver.com/worldstock/stock/${encodeURIComponent(c)}/total`
+             : `https://search.naver.com/search.naver?query=${encodeURIComponent(t + " 주가")}`;
+  }
   const GROUP_VAR = { 주도: "--g-lead", 방어: "--g-def", 탐색: "--g-exp" };
   const D = {};
   const rerender = [];
@@ -364,7 +370,7 @@
     const chips = Object.entries(secs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${esc(k)} <b class="num">${v}</b></span>`).join("");
     const hi = hlKind[0] === "h";
     box.innerHTML = `<div class="chips" style="margin-bottom:10px">${chips}</div><div class="list list-scroll"><table><thead><tr><th>종목</th><th>섹터</th><th>지수</th><th>종가</th><th>등락</th><th>${hi ? "직전 고점" : "직전 저점"}</th><th>종가 vs ${hi ? "고점" : "저점"}</th><th>거래량 배수</th></tr></thead><tbody>${rows.map((r) => `<tr>
-      <td><a href="https://finance.yahoo.com/quote/${encodeURIComponent(r.t)}" target="_blank" rel="noopener"><b class="num">${esc(r.t)}</b></a> <span class="flat">${esc(r.name)}</span>${r.also52 ? ` <span class="chip hl-b">52주</span>` : ""}</td>
+      <td><a href="${nvLink(r.t)}" target="_blank" rel="noopener" title="네이버페이 증권에서 차트 보기"><b class="num">${esc(r.t)}</b></a> <span class="flat">${esc(r.name)}</span>${r.also52 ? ` <span class="chip hl-b">52주</span>` : ""}</td>
       <td>${esc(r.sector)}</td><td class="flat">${esc(r.idx.join("·"))}</td>
       <td class="num">${price(r.close)}</td><td class="num ${cls(r.d1)}">${sgn(r.d1)}</td><td class="num">${price(r.ref)}</td>
       <td class="num ${cls(r.gap)}">${sgn(r.gap)}</td><td class="num">${r.vr == null ? "—" : fmt(r.vr, 1) + "배"}</td></tr>`).join("")}</tbody></table></div>
@@ -392,7 +398,7 @@
     const mx = Math.max(...rows.map((r) => r.rvol), 2);
     const vol = (n) => (n >= 1e6 ? fmt(n / 1e6, 1) + "M" : fmt(n / 1e3, 0) + "K");
     box.innerHTML = `<div class="chips" style="margin-bottom:10px">${chips}</div><div class="list list-scroll"><table><thead><tr><th>종목</th><th>섹터</th><th>지수</th><th>거래량 배수</th><th>거래량 / 평균</th><th>거래대금</th><th>종가</th><th>등락</th><th>5일</th><th>연속</th><th>52주 고점 대비</th></tr></thead><tbody>${rows.map((r) => `<tr>
-      <td><a href="https://finance.yahoo.com/quote/${encodeURIComponent(r.t)}/news" target="_blank" rel="noopener"><b class="num">${esc(r.t)}</b></a> <span class="flat">${esc(r.name)}</span>${r.new52 ? ` <span class="chip hl-b">52주 신고가</span>` : ""}</td>
+      <td><a href="${nvLink(r.t)}" target="_blank" rel="noopener" title="네이버페이 증권에서 차트 보기"><b class="num">${esc(r.t)}</b></a> <span class="flat">${esc(r.name)}</span>${r.new52 ? ` <span class="chip hl-b">52주 신고가</span>` : ""}</td>
       <td>${esc(r.sector)}</td><td class="flat">${esc(r.idx.join("·"))}</td>
       <td class="num"><span class="vbar"><i class="${cls(r.d1)}" style="width:${(r.rvol / mx) * 100}%"></i></span><b>${fmt(r.rvol, 1)}배</b></td>
       <td class="num flat">${vol(r.vol)} / ${vol(r.avg)}</td><td class="num">$${fmt(r.dv, 0)}M</td>
@@ -418,9 +424,9 @@
 
   /* ── 시작 ── */
   async function boot() {
-    const [status, thermoD, heat, cal, btcD, earn, notesD, voicesD, hlD, volD] = await Promise.all(
-      ["data/status.json", "data/thermometer.json", "data/heatmap.json", "data/calendar.json", "data/btc.json", "data/earnings.json", "content/notes.json", "content/voices.json", "data/highs_lows.json", "data/volume_surge.json"].map(load));
-    Object.assign(D, { status, thermo: thermoD, heat, cal, btc: btcD, earn, notes: notesD, voices: voicesD, hl: hlD, vol: volD });
+    const [status, thermoD, heat, cal, btcD, earn, notesD, voicesD, hlD, volD, naverD] = await Promise.all(
+      ["data/status.json", "data/thermometer.json", "data/heatmap.json", "data/calendar.json", "data/btc.json", "data/earnings.json", "content/notes.json", "content/voices.json", "data/highs_lows.json", "data/volume_surge.json", "data/naver_codes.json"].map(load));
+    Object.assign(D, { status, thermo: thermoD, heat, cal, btc: btcD, earn, notes: notesD, voices: voicesD, hl: hlD, vol: volD, naver: naverD });
     stamp(); notes();
     seg($("#thermo-seg"), [["us", "미국"], ["kr", "한국"]], thermoMkt, (v) => { thermoMkt = v; STORE.set("thermo", v); thermo(); });
     seg($("#hm-mkt"), [["sp500", "S&P 500"], ["dow", "다우 30"], ["ndx", "나스닥 100"], ["kospi", "코스피"], ["etf", "ETF"]], hmMkt, (v) => { hmMkt = v; STORE.set("hmMkt", v); heatmap(); });
