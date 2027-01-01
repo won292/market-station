@@ -102,39 +102,66 @@
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="체온 추이">${grid}${line("us", "var(--accent)")}${line("kr", "var(--g-lead)")}<text x="${P}" y="${H - 1}" font-size="10" fill="var(--muted)">${esc((h[0].at || "").slice(5, 10))}</text><text x="${W - 6}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${esc((h[n - 1].at || "").slice(5, 10))}</text></svg>`;
   }
 
-  /* ── 히트맵 ── */
-  let hmMkt = STORE.get("hmMkt", "sp500"), hmPer = STORE.get("hmPer", "d1");
+  /* ── 히트맵 (파인비즈식: 섹터 > 업종 > 종목, 크기 = 시가총액) ── */
+  let hmMkt = STORE.get("hmMkt", "sp500"), hmPer = STORE.get("hmPer", "d1"), hmCol = STORE.get("hmCol", "us");
+  const FV = { neg: ["#f63538", "#bf4045", "#8b444e"], flat: "#414554", pos: ["#35764e", "#2f9e4f", "#30cc5a"] };
+  const PER_MAX = { d1: 3, w1: 6, m1: 10 };  // 색이 가장 진해지는 등락률
+  const INDEX_TABS = new Set(["sp500", "dow", "ndx"]);
   function heatColor(v) {
-    if (v == null) return css("--tile0");
-    const t = Math.min(1, Math.abs(v) / 3);
-    return mix(css("--tile0"), css(v >= 0 ? "--up" : "--down"), 0.15 + 0.85 * t);
+    if (v == null || isNaN(v)) return FV.flat;
+    const up = hmCol === "kr" ? FV.neg : FV.pos, dn = hmCol === "kr" ? FV.pos : FV.neg;
+    const stops = [dn[0], dn[1], dn[2], FV.flat, up[0], up[1], up[2]];  // -3 … +3 단계
+    const x = Math.max(-3, Math.min(3, (v / PER_MAX[hmPer]) * 3)) + 3;
+    const k = Math.min(5, Math.floor(x));
+    return mix(stops[k], stops[k + 1], x - k);
+  }
+  function heatLegend() {
+    const m = PER_MAX[hmPer], steps = [-3, -2, -1, 0, 1, 2, 3];
+    $("#hm-legend").innerHTML = steps.map((k) => { const v = (k / 3) * m; return `<span class="fv-step" style="background:${heatColor(v)}">${k > 0 ? "+" : ""}${+(v).toFixed(m % 3 ? 1 : 0)}%</span>`; }).join("");
   }
   function heatmap() {
     const box = $("#tm"); const H = D.heat;
     const tiles = H && H[hmMkt];
-    if (!tiles || !tiles.length || !window.d3) { box.innerHTML = `<p class="empty" style="padding:16px">히트맵 데이터를 아직 받지 못했습니다.</p>`; return; }
+    heatLegend();
+    box.classList.toggle("idx", INDEX_TABS.has(hmMkt));
+    if (!tiles || !tiles.length || !window.d3) { box.innerHTML = `<p class="empty" style="padding:16px;color:#c9ccd3">이 탭의 데이터를 아직 받지 못했습니다. 다음 갱신 후 표시됩니다.</p>`; return; }
     const W = box.clientWidth, Hh = box.clientHeight;
-    const bySec = {};
-    tiles.forEach((t) => (bySec[t.sector] ||= []).push(t));
-    const root = d3.hierarchy({ children: Object.entries(bySec).map(([s, ch]) => ({ name: s, children: ch })) }).sum((d) => d.cap ? Math.sqrt(d.cap) ** 1.6 : 0).sort((a, b) => b.value - a.value);
-    d3.treemap().size([W, Hh]).paddingTop(15).paddingInner(1).paddingOuter(1).round(true).tile(d3.treemapSquarify.ratio(1.2))(root);
+    const nested = tiles.some((t) => t.ind);
+    const sec = {};
+    tiles.forEach((t, i) => { const s = (sec[t.sector] ||= {}); (s[nested ? (t.ind || t.sector) : "_"] ||= []).push({ ...t, _i: i }); });
+    const data = { children: Object.entries(sec).map(([name, inds]) => ({ name, children: nested
+      ? Object.entries(inds).map(([iname, ch]) => ({ name: iname, children: ch }))
+      : inds._ })) };
+    const lin = INDEX_TABS.has(hmMkt);
+    const root = d3.hierarchy(data).sum((d) => (d.cap ? (lin ? d.cap : d.cap ** 0.8) : 0)).sort((a, b) => b.value - a.value);
+    d3.treemap().size([W, Hh]).round(true).tile(d3.treemapSquarify.ratio(1))
+      .paddingOuter((d) => (d.depth === 0 ? 0 : 1)).paddingInner((d) => (d.depth === 0 ? 3 : 1))
+      .paddingTop((d) => (d.depth === 1 ? 17 : d.depth === 2 && nested ? 11 : d.depth === 0 ? 0 : 1))(root);
     let html = "";
     root.children.forEach((s) => {
-      html += `<div class="sec-l" style="left:${s.x0}px;top:${s.y0}px;width:${s.x1 - s.x0}px">${esc(s.data.name)}</div>`;
-      s.children.forEach((n, i) => {
-        const t = n.data, w = n.x1 - n.x0, h = n.y1 - n.y0, v = t[hmPer], bg = heatColor(v);
-        const fs = Math.max(9, Math.min(22, Math.sqrt(w * h) / 5.5));
-        const label = w > 34 && h > 24 ? `<b style="font-size:${fs}px">${esc(t.name.length > 8 && w < 90 ? t.t.replace(/\.(KS|KQ)$/, "") : t.name)}</b>${h > 36 ? `<span style="font-size:${Math.max(9, fs * 0.72)}px">${sgn(v, 2)}</span>` : ""}` : "";
-        const g = t.group ? ` g" style="--gc:var(${GROUP_VAR[t.group]});` : `" style="`;
-        html += `<div class="tile${g}left:${n.x0}px;top:${n.y0}px;width:${w}px;height:${h}px;background:${bg};color:${lum(bg) > 0.55 ? "#111" : "#fff"}" data-k="${esc(hmMkt)}:${esc(s.data.name)}:${i}">${label}</div>`;
+      const sw = s.x1 - s.x0;
+      html += `<div class="fv-sec" style="left:${s.x0}px;top:${s.y0}px;width:${sw}px;height:${s.y1 - s.y0}px"><span>${sw > 40 ? esc(s.data.name) : ""}</span></div>`;
+      (nested ? s.children : [s]).forEach((g) => {
+        if (nested) { const gw = g.x1 - g.x0; if (gw > 46 && g.y1 - g.y0 > 30) html += `<div class="fv-ind" style="left:${g.x0}px;top:${g.y0}px;width:${gw}px">${esc(g.data.name)}</div>`; }
+        (g.children || []).forEach((n) => {
+          const t = n.data, w = n.x1 - n.x0, h = n.y1 - n.y0, v = t[hmPer], bg = heatColor(v);
+          const code = INDEX_TABS.has(hmMkt) || hmMkt === "etf" ? t.t : t.name;
+          const fs = Math.max(8, Math.min(30, w / (Math.max(3, code.length) * 0.66), h / 2.3));
+          const showCode = w >= 18 && h >= 11 && fs >= 8;
+          const showPct = showCode && h >= fs * 2.2 && w >= 30;
+          const label = showCode ? `<b style="font-size:${fs.toFixed(1)}px">${esc(code)}</b>${showPct ? `<span style="font-size:${Math.max(8, fs * 0.62).toFixed(1)}px">${sgn(v, 2)}</span>` : ""}` : "";
+          const g2 = t.group ? ` g" style="--gc:var(${GROUP_VAR[t.group]});` : `" style="`;
+          html += `<div class="tile${g2}left:${n.x0}px;top:${n.y0}px;width:${w}px;height:${h}px;background:${bg}" data-i="${t._i}">${label}</div>`;
+        });
       });
     });
     box.innerHTML = html;
     box.onmousemove = (e) => {
       const el = e.target.closest(".tile"); if (!el) return hideTip();
-      const [, sec, i] = el.dataset.k.split(":"); const t = bySec[sec][+i] ? root.children.find((s) => s.data.name === sec).children[+i].data : null;
-      if (!t) return;
-      showTip(`<b>${esc(t.name)}</b> <span class="num">${esc(t.t)}</span><br>${esc(t.sector)}${t.group ? " · " + esc(t.group) : ""}<br><span class="num">${price(t.last)}</span><br><span class="num">1일 ${sgn(t.d1)} · 1주 ${sgn(t.w1)} · 1개월 ${sgn(t.m1)}</span>`, e);
+      const t = tiles[+el.dataset.i]; if (!t) return;
+      const peers = tiles.filter((x) => x.sector === t.sector && (x.ind || "") === (t.ind || "")).sort((a, b) => b.cap - a.cap).slice(0, 8);
+      const rows = peers.map((x) => `<tr${x.t === t.t ? ' class="me"' : ""}><td>${esc(INDEX_TABS.has(hmMkt) ? x.t : x.name)}</td><td class="num">${price(x.last)}</td><td class="num" style="color:${heatColor(x[hmPer])}">${sgn(x[hmPer], 2)}</td></tr>`).join("");
+      showTip(`<b>${esc(t.name)}</b> <span class="num">${esc(t.t)}</span><br><span style="opacity:.75">${esc(t.sector)}${t.ind && t.ind !== t.sector ? " · " + esc(t.ind) : ""}${t.group ? " · " + esc(t.group) : ""}</span><br><span class="num">${price(t.last)} · 1일 ${sgn(t.d1)} · 1주 ${sgn(t.w1)} · 1개월 ${sgn(t.m1)}</span>${peers.length > 1 ? `<table class="tip-peers">${rows}</table>` : ""}`, e);
     };
     box.onmouseleave = hideTip;
   }
@@ -354,7 +381,8 @@
     Object.assign(D, { status, thermo: thermoD, heat, cal, btc: btcD, earn, notes: notesD, voices: voicesD, hl: hlD, vol: volD });
     stamp(); notes();
     seg($("#thermo-seg"), [["us", "미국"], ["kr", "한국"]], thermoMkt, (v) => { thermoMkt = v; STORE.set("thermo", v); thermo(); });
-    seg($("#hm-mkt"), [["sp500", "미장 S&P 500"], ["kospi", "국장 코스피"], ["etf", "ETF"]], hmMkt, (v) => { hmMkt = v; STORE.set("hmMkt", v); heatmap(); });
+    seg($("#hm-mkt"), [["sp500", "S&P 500"], ["dow", "다우 30"], ["ndx", "나스닥 100"], ["kospi", "코스피"], ["etf", "ETF"]], hmMkt, (v) => { hmMkt = v; STORE.set("hmMkt", v); heatmap(); });
+    seg($("#hm-col"), [["us", "상승 초록"], ["kr", "상승 빨강"]], hmCol, (v) => { hmCol = v; STORE.set("hmCol", v); heatmap(); });
     seg($("#hm-per"), [["d1", "1일"], ["w1", "1주"], ["m1", "1개월"]], hmPer, (v) => { hmPer = v; STORE.set("hmPer", v); heatmap(); });
     seg($("#cal-f"), [["all", "전체"], ["macro", "거시·지표"], ["주도", "주도"], ["방어", "방어"], ["탐색", "탐색"]], calFilter, (v) => { calFilter = v; STORE.set("calF", v); calendar(); });
     seg($("#cal-v"), [["cal", "달력"], ["list", "목록"]], calView, (v) => { calView = v; STORE.set("calV", v); calendar(); });

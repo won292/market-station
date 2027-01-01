@@ -135,6 +135,29 @@ def heatmap_block(closes: pd.DataFrame, sectors: dict, names: dict, groups: dict
     return tiles
 
 
+def index_tiles(closes: pd.DataFrame, tickers: list[str], info: dict, tag: dict) -> list[dict]:
+    """지수 히트맵 타일: 섹터(한글) > 업종(GICS 세부업종) > 종목, 크기 = 주식수 × 최신가."""
+    from index_map import sector_ko
+    tiles = []
+    for t in tickers:
+        if t not in closes:
+            continue
+        s = closes[t].dropna()
+        if len(s) < 2:
+            continue
+        i = info.get(t, {})
+        last = float(s.iloc[-1])
+        cap = (i.get("shares") or 0) * last
+        tiles.append({
+            "t": t, "name": i.get("name", t), "sector": sector_ko(i.get("sector", "")), "ind": i.get("ind") or None,
+            "cap": cap or 1.0, "last": last, "group": tag.get(t),
+            "d1": pct(last, float(s.iloc[-2])),
+            "w1": pct(last, float(s.iloc[-6])) if len(s) > 6 else None,
+            "m1": pct(last, float(s.iloc[-22])) if len(s) > 22 else None,
+        })
+    return tiles
+
+
 def get_caps(tickers: list[str], prev: dict) -> dict:
     """시가총액은 매번 받지 않고 이전 값을 재사용 (월요일·첫 실행만 갱신)."""
     from common import now_kst
@@ -155,20 +178,24 @@ def run(which: str = "all"):
     groups = wl["groups"]
     names = {**uni.get("kospi_names", {}), **wl.get("names", {})}
 
-    sp = [t for ts in uni["sp500"].values() for t in ts]
+    import index_map
+    hm = index_map.members()
+    lists, info = hm["lists"], hm["info"]
+    sp = lists.get("sp500") or [t for ts in uni["sp500"].values() for t in ts]
+    us_all = sorted({t for v in lists.values() for t in v} | set(sp))
     kp = [t for ts in uni["kospi"].values() for t in ts]
     etf = [t for ts in uni["etf"].values() for t in ts]
     extra = [t for ts in groups.values() for t in ts] + wl.get("btc_related", [])
     idx = [t for t, _ in US_INDICES + KR_INDICES]
 
     print("· 시세 다운로드")
-    closes = download_closes(sp + kp + etf + extra + idx)
+    closes = download_closes(us_all + kp + etf + extra + idx)
     if closes.empty:
         raise RuntimeError("시세를 받지 못했습니다")
     # 마지막 행이 대부분 비어 있으면(한쪽 시장만 열린 날) 종목별 dropna로 처리되므로 그대로 둠
 
     prev = read_json("heatmap.json") or {}
-    caps = get_caps(sp + kp + etf, prev.get("caps", {}))
+    caps = get_caps(kp + etf, {k: v for k, v in prev.get("caps", {}).items() if k in set(kp + etf)})
 
     old_t = read_json("thermometer.json") or {}
     vix = closes["^VIX"].dropna().iloc[-1] if "^VIX" in closes else None
@@ -198,9 +225,13 @@ def run(which: str = "all"):
     thermo["history"] = hist[-60:]
     write_json("thermometer.json", thermo)
 
+    tag = {t: g for g, ts in groups.items() for t in ts}
     heat = {
         "caps": caps,
-        "sp500": heatmap_block(closes, uni["sp500"], names, groups, caps),
+        "sp500": index_tiles(closes, lists.get("sp500", []), info, tag) if lists.get("sp500")
+                 else heatmap_block(closes, uni["sp500"], names, groups, caps),
+        "dow": index_tiles(closes, lists.get("dow", []), info, tag),
+        "ndx": index_tiles(closes, lists.get("ndx", []), info, tag),
         "kospi": heatmap_block(closes, uni["kospi"], names, groups, caps),
         "etf": heatmap_block(closes, uni["etf"], names, groups, caps),
     }

@@ -21,6 +21,8 @@
   --f-ui: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --f-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --r: 6px;
+  /* 히트맵은 파인비즈처럼 두 테마 모두 어두운 바탕 */
+  --tm-bg: #1e2027; --tm-line: #15171c; --tm-text: #d7dae0; --tm-sub: #a3a8b3;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -117,12 +119,22 @@ section.sec { background: var(--panel); border: 1px solid var(--line); border-ra
 .hist svg { width: 100%; height: 120px; display: block; }
 
 /* 히트맵 */
-.tm { position: relative; width: 100%; height: 600px; border-radius: var(--r); overflow: hidden; background: var(--bg); }
-.tm .sec-l { position: absolute; font-size: 11px; font-weight: 600; color: var(--muted); padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
-.tm .tile { position: absolute; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; line-height: 1.15; cursor: default; border-radius: 2px; }
-.tm .tile b { font-weight: 600; white-space: nowrap; }
-.tm .tile span { font-family: var(--f-num); }
+.tm { position: relative; width: 100%; height: 600px; border-radius: var(--r); overflow: hidden; background: var(--tm-bg); }
+.tm.idx { height: 680px; }
+.tm .fv-sec { position: absolute; border: 1px solid var(--tm-line); }
+.tm .fv-sec span { position: absolute; left: 4px; right: 4px; top: 1px; font-size: 11px; font-weight: 700; color: var(--tm-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .04em; text-transform: uppercase; }
+.tm .fv-ind { position: absolute; height: 11px; padding: 0 3px; font-size: 9px; line-height: 11px; color: var(--tm-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .02em; }
+.tm .tile { position: absolute; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; line-height: 1.1; cursor: default; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
+.tm .tile:hover { outline: 2px solid #f5f7fa; outline-offset: -2px; z-index: 2; }
+.tm .tile b { font-weight: 700; white-space: nowrap; font-family: var(--f-ui); letter-spacing: -.01em; }
+.tm .tile span { font-family: var(--f-num); opacity: .95; }
 .tm .tile.g { box-shadow: inset 0 0 0 2px var(--gc); }
+.fv-legend { display: inline-flex; border-radius: 3px; overflow: hidden; }
+.fv-step { font-family: var(--f-num); font-size: 11px; color: #fff; padding: 2px 7px; min-width: 42px; text-align: center; }
+.tip-peers { border-collapse: collapse; margin-top: 6px; width: 100%; font-size: 12px; }
+.tip-peers td { padding: 1px 4px; border-top: 1px solid rgba(255,255,255,.12); }
+.tip-peers td.num { text-align: right; }
+.tip-peers tr.me td { font-weight: 700; background: rgba(255,255,255,.08); }
 .tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--panel); font-size: 12.5px; padding: 8px 10px; border-radius: 5px; max-width: 240px; line-height: 1.45; }
 .tip .num { font-size: 12px; }
 
@@ -205,7 +217,7 @@ footer { font-size: 12px; color: var(--muted); padding-block: 0 40px; }
   .week { grid-template-columns: minmax(0, 1fr); }
   .day { min-height: 0; }
   .day:not(:has(.ev)) { display: none; }
-  .tm { height: 520px; }
+  .tm, .tm.idx { height: 540px; }
 }
 @media (max-width: 520px) {
   section.sec { padding: 14px 14px 16px; }
