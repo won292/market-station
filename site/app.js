@@ -97,7 +97,7 @@
     const idx = b.indices.map((i) => `<div class="idx"><span class="n">${esc(i.name)}</span><span class="v">${price(i.last)}</span><span class="c ${cls(i.chg1d)}">${sgn(i.chg1d)} <span class="flat">1주 ${sgn(i.chg1w, 1)}</span></span>${spark(i.spark)}</div>`).join("");
     box.innerHTML = `<div class="thermo"><div class="thermo-fig">${thermoSVG(b.temp)}<div><div class="t num">${fmt(b.temp, 0)}°</div><div class="l">${esc(b.label)}</div><div class="l num">기준일 ${esc(b.asof)}</div></div></div>
       <div class="gauges">${gauges}</div><div class="idx-col"><h3 class="sub">주요 지표</h3><div class="idx-grid">${idx}</div></div></div>
-      <div class="hist"><h3>체온 추이 (최근 3개월)</h3>${histSVG(T.history || [])}<div class="legend"><span><i style="background:var(--accent)"></i>미국</span><span><i style="background:var(--g-lead)"></i>한국</span><span>20 이하 공포 · 80 이상 과열</span></div></div>`;
+      <div class="hist"><h3>체온 추이 (최근 3개월 + 이번 달)</h3>${histSVG(T.history || [])}<div class="legend"><span><i style="background:var(--accent)"></i>미국</span><span><i style="background:var(--g-lead)"></i>한국</span><span>20 이하 공포 · 80 이상 과열</span></div></div>`;
   }
   function histSVG(h) {
     if (h.length < 2) return `<p class="empty">추이는 갱신이 쌓이면 그려집니다.</p>`;
@@ -105,11 +105,14 @@
     const host = $("#thermo-body");
     const W = Math.max(280, Math.round(((host && host.clientWidth) || 800) * 1));
     const H = 360, L = 30, R = 46, T = 14, B = 26;
-    // 가로축 = 날짜 (최근 3개월), 10일 간격 눈금
-    const DAY = 864e5, t1 = Date.now(), t0 = t1 - 90 * DAY;
+    // 가로축 = 3달 전 1일 ~ 오늘 (한국시간), 매달 1·10·20일 눈금
+    const DAY = 864e5, KST = 9 * 3600e3, t1 = Date.now();
+    const nowK = new Date(t1 + KST);
+    const kDate = (y, mo, d) => Date.UTC(y, mo, d) - KST;  // 한국시간 그날 0시
+    const t0 = kDate(nowK.getUTCFullYear(), nowK.getUTCMonth() - 3, 1);
     h = h.map((r) => ({ ...r, _t: Date.parse(r.at) })).filter((r) => r._t >= t0 && !isNaN(r._t));
     const n = h.length;
-    if (n < 2) return `<p class="empty">최근 3개월 추이는 갱신이 쌓이면 그려집니다.</p>`;
+    if (n < 2) return `<p class="empty">추이는 갱신이 쌓이면 그려집니다.</p>`;
     const xt = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
     const x = (i) => xt(h[i]._t);
     const y = (v) => T + (1 - v / 100) * (H - T - B);
@@ -136,14 +139,25 @@
       body += `<circle cx="${e[0]}" cy="${e[1]}" r="3.5" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`;
       body += `<text x="${e[0] + 8}" y="${e[1] + 4}" font-size="11" font-weight="600" fill="${c}" font-family="var(--f-num)">${val == null ? "" : Math.round(val) + "°"}</text>`;
     });
-    // 10일 간격 세로 눈금 + 날짜 (오늘 기준으로 거꾸로)
-    const md = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+    // 매달 1·10·20일 눈금 (이번 달은 지난 날짜까지만) + 오른쪽 끝 '오늘'
     let ticks = "";
-    for (let k = 0; k <= 9; k++) {
-      const t = t1 - k * 10 * DAY, xx = xt(t);
-      ticks += `<line x1="${xx}" x2="${xx}" y1="${y(100)}" y2="${y(0) + 4}" stroke="var(--line)" stroke-width="1" opacity="${k ? 0.55 : 0.9}" shape-rendering="crispEdges"/>`;
-      ticks += `<text x="${xx}" y="${H - 7}" text-anchor="${k === 0 ? "end" : k === 9 ? "start" : "middle"}" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${k === 0 ? "오늘" : md(t)}</text>`;
+    const tickAt = (t, label, anchor, strong) => {
+      const xx = xt(t);
+      ticks += `<line x1="${xx}" x2="${xx}" y1="${y(100)}" y2="${y(0) + 4}" stroke="var(--line)" stroke-width="1" opacity="${strong ? 0.9 : 0.5}" shape-rendering="crispEdges"/>`;
+      if (label) ticks += `<text x="${xx}" y="${H - 7}" text-anchor="${anchor}" font-size="10" fill="var(--muted)" font-family="var(--f-num)" ${strong ? 'font-weight="600"' : ""}>${label}</text>`;
+    };
+    const xEnd = xt(t1);
+    for (let k = 0; k <= 3; k++) {
+      const yy = nowK.getUTCFullYear(), mo = nowK.getUTCMonth() - 3 + k;
+      for (const d of [1, 10, 20]) {
+        const t = kDate(yy, mo, d);
+        if (t > t1) continue;
+        const m = new Date(t + KST).getUTCMonth() + 1;
+        const nearEnd = xEnd - xt(t) < 34;  // '오늘' 글자와 겹치면 숫자 생략
+        tickAt(t, nearEnd ? "" : `${m}/${d}`, t === t0 ? "start" : "middle", d === 1);
+      }
     }
+    tickAt(t1, "오늘", "end", true);
     body = ticks + body;
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="체온 추이"><defs>${defs}</defs>${body}</svg>`;
   }

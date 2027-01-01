@@ -264,11 +264,11 @@ def run(which: str = "all"):
         if "^GSPC" in closes:
             us_s = thermo_series(closes["^GSPC"], closes[[t for t in sp if t in closes]],
                                  closes["^VIX"] if "^VIX" in closes else None)
-            for dt, v in us_s.dropna().iloc[-90:].items():
+            for dt, v in us_s.dropna().iloc[-100:].items():
                 hist_map.setdefault(str(dt.date()), {})["us"] = float(v)
         if "^KS11" in closes:
             kr_s = thermo_series(closes["^KS11"], closes[[t for t in kp if t in closes]])
-            for dt, v in kr_s.dropna().iloc[-90:].items():
+            for dt, v in kr_s.dropna().iloc[-100:].items():
                 hist_map.setdefault(str(dt.date()), {})["kr"] = float(v)
     except Exception as e:
         print(f"  ! 체온 추이 재계산 실패: {e}")
