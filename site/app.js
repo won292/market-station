@@ -95,9 +95,9 @@
   }
   function histSVG(h) {
     if (h.length < 2) return `<p class="empty">추이는 갱신이 쌓이면 그려집니다.</p>`;
-    // 실제 표시 폭에 맞춰 그려서 글씨·선이 늘어나지 않게 함 (폭은 섹션의 80%)
+    // 실제 표시 폭에 맞춰 그려서 글씨·선이 늘어나지 않게 함 (섹션 폭 전체)
     const host = $("#thermo-body");
-    const W = Math.max(280, Math.round(((host && host.clientWidth) || 800) * (innerWidth < 640 ? 1 : 0.8)));
+    const W = Math.max(280, Math.round(((host && host.clientWidth) || 800) * 1));
     const H = 360, L = 30, R = 46, T = 14, B = 26;
     // 가로축 = 날짜 (최근 3개월), 10일 간격 눈금
     const DAY = 864e5, t1 = Date.now(), t0 = t1 - 90 * DAY;
