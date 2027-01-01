@@ -104,7 +104,7 @@
     // 실제 표시 폭에 맞춰 그려서 글씨·선이 늘어나지 않게 함 (섹션 폭 전체)
     const host = $("#thermo-body");
     const W = Math.max(280, Math.round(((host && host.clientWidth) || 800) * 1));
-    const H = 360, L = 30, R = 46, T = 14, B = 26;
+    const H = 360, L = 44, R = 44, T = 14, B = 26;  // 좌우 여백 동일
     // 가로축 = 3달 전 1일 ~ 오늘 (한국시간), 매달 1·10·20일 눈금
     const DAY = 864e5, KST = 9 * 3600e3, t1 = Date.now();
     const nowK = new Date(t1 + KST);
@@ -135,7 +135,7 @@
       defs += `<linearGradient id="${uid}${si}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".16"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`;
       body += `<path d="${d}L${p[p.length - 1][0]},${y(0)}L${p[0][0]},${y(0)}Z" fill="url(#${uid}${si})"/>`;
       body += `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
-      const e = p[p.length - 1], val = h[n - 1][k];
+      const e = p[p.length - 1], lastRow = [...h].reverse().find((r) => r[k] != null), val = lastRow ? lastRow[k] : null;
       body += `<circle cx="${e[0]}" cy="${e[1]}" r="3.5" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`;
       body += `<text x="${e[0] + 8}" y="${e[1] + 4}" font-size="11" font-weight="600" fill="${c}" font-family="var(--f-num)">${val == null ? "" : Math.round(val) + "°"}</text>`;
     });
