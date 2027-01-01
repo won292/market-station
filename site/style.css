@@ -116,7 +116,8 @@ section.sec { background: var(--panel); border: 1px solid var(--line); border-ra
 .idx svg { grid-row: 1 / span 3; grid-column: 2; width: 64px; height: 30px; }
 .hist { margin-top: 16px; }
 .hist h3, .sub { font-size: 13px; font-weight: 600; margin: 0 0 6px; color: var(--muted); letter-spacing: .02em; }
-.hist svg { width: 100%; height: 240px; display: block; }
+.hist svg { display: block; max-width: 100%; height: auto; }
+.hist .legend { margin-top: 4px; }
 
 /* 히트맵 */
 .tm { position: relative; width: 100%; height: 600px; border-radius: var(--r); overflow: hidden; background: var(--tm-bg); }

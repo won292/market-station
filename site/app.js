@@ -95,12 +95,40 @@
   }
   function histSVG(h) {
     if (h.length < 2) return `<p class="empty">추이는 갱신이 쌓이면 그려집니다.</p>`;
-    const W = 600, H = 240, P = 22, n = h.length;
-    const x = (i) => P + (i / (n - 1)) * (W - P - 6), y = (v) => H - 14 - (v / 100) * (H - 24);
-    const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="2" points="${h.map((r, i) => (r[k] == null ? null : `${x(i).toFixed(1)},${y(r[k]).toFixed(1)}`)).filter(Boolean).join(" ")}"/>`;
-    const grid = [0, 20, 40, 60, 80, 100].map((v) => `<line x1="${P}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 20 || v === 80 ? 'stroke-dasharray="3 3"' : ""}/><text x="0" y="${y(v) + 3}" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${v}</text>`).join("");
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="체온 추이">${grid}${line("us", "var(--accent)")}${line("kr", "var(--g-lead)")}<text x="${P}" y="${H - 1}" font-size="10" fill="var(--muted)">${esc((h[0].at || "").slice(5, 10))}</text><text x="${W - 6}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${esc((h[n - 1].at || "").slice(5, 10))}</text></svg>`;
+    // 실제 표시 폭에 맞춰 그려서 글씨·선이 늘어나지 않게 함 (폭은 섹션의 80%)
+    const host = $("#thermo-body");
+    const W = Math.max(280, Math.round(((host && host.clientWidth) || 800) * (innerWidth < 640 ? 1 : 0.8)));
+    const H = 360, L = 30, R = 46, T = 14, B = 26, n = h.length;
+    const x = (i) => L + (i / (n - 1)) * (W - L - R);
+    const y = (v) => T + (1 - v / 100) * (H - T - B);
+    const pts = (k) => h.map((r, i) => (r[k] == null ? null : [x(i), y(r[k])])).filter(Boolean);
+    const path = (p) => (window.d3 ? d3.line().curve(d3.curveMonotoneX)(p) : "M" + p.map((q) => q.map((v) => v.toFixed(1)).join(",")).join("L"));
+    const uid = "th" + Math.random().toString(36).slice(2, 7);
+    const series = [["us", "var(--accent)", "미국"], ["kr", "var(--g-lead)", "한국"]];
+    let defs = "", body = "";
+    // 공포·과열 구간 옅은 띠
+    body += `<rect x="${L}" y="${y(100)}" width="${W - L - R}" height="${y(80) - y(100)}" fill="var(--up)" opacity=".06"/>`;
+    body += `<rect x="${L}" y="${y(20)}" width="${W - L - R}" height="${y(0) - y(20)}" fill="var(--down)" opacity=".06"/>`;
+    body += `<text x="${L + 6}" y="${y(100) + 12}" font-size="10" fill="var(--up)" opacity=".8">과열</text><text x="${L + 6}" y="${y(0) - 6}" font-size="10" fill="var(--down)" opacity=".8">공포</text>`;
+    [0, 20, 40, 60, 80, 100].forEach((v) => {
+      body += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1" ${v === 20 || v === 80 ? 'stroke-dasharray="2 4"' : ""} opacity="${v % 100 ? 0.7 : 1}" shape-rendering="crispEdges"/>`;
+      body += `<text x="${L - 8}" y="${y(v) + 3.5}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${v}</text>`;
+    });
+    series.forEach(([k, c], si) => {
+      const p = pts(k); if (p.length < 2) return;
+      const d = path(p);
+      defs += `<linearGradient id="${uid}${si}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".16"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`;
+      body += `<path d="${d}L${p[p.length - 1][0]},${y(0)}L${p[0][0]},${y(0)}Z" fill="url(#${uid}${si})"/>`;
+      body += `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+      const e = p[p.length - 1], val = h[n - 1][k];
+      body += `<circle cx="${e[0]}" cy="${e[1]}" r="3.5" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`;
+      body += `<text x="${e[0] + 8}" y="${e[1] + 4}" font-size="11" font-weight="600" fill="${c}" font-family="var(--f-num)">${val == null ? "" : Math.round(val) + "°"}</text>`;
+    });
+    const lab = (i, anchor) => `<text x="${x(i)}" y="${H - 7}" text-anchor="${anchor}" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${esc(String(h[i].at || "").slice(5, 10).replace("-", "/"))}</text>`;
+    body += lab(0, "start") + (n > 4 ? lab(Math.floor((n - 1) / 2), "middle") : "") + lab(n - 1, "end");
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="체온 추이"><defs>${defs}</defs>${body}</svg>`;
   }
+
 
   /* ── 히트맵 (파인비즈식: 섹터 > 업종 > 종목, 크기 = 시가총액) ── */
   let hmMkt = STORE.get("hmMkt", "sp500"), hmPer = STORE.get("hmPer", "d1"), hmCol = STORE.get("hmCol", "us");
@@ -394,7 +422,7 @@
     seg($("#vol-idx"), [["all", "전체"], ["S&P", "S&P 500"], ["NDX", "나스닥100"]], volIdx, (v) => { volIdx = v; STORE.set("volIdx", v); volumeSurge(); });
     rerender.push(thermo, heatmap, highsLows, volumeSurge, calendar, btc, earnings, voices);
     rerender.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
-    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { heatmap(); btc(); }, 150); });
+    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { heatmap(); btc(); thermo(); }, 150); });
     matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => rerender.forEach((f) => f()));
     new MutationObserver(() => rerender.forEach((f) => f())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     if (!(btcD && btcD.sample)) { pollBTC(); setInterval(pollBTC, 5 * 60e3); }
