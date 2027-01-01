@@ -95,10 +95,10 @@
   }
   function histSVG(h) {
     if (h.length < 2) return `<p class="empty">추이는 갱신이 쌓이면 그려집니다.</p>`;
-    const W = 600, H = 120, P = 22, n = h.length;
+    const W = 600, H = 240, P = 22, n = h.length;
     const x = (i) => P + (i / (n - 1)) * (W - P - 6), y = (v) => H - 14 - (v / 100) * (H - 24);
     const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="2" points="${h.map((r, i) => (r[k] == null ? null : `${x(i).toFixed(1)},${y(r[k]).toFixed(1)}`)).filter(Boolean).join(" ")}"/>`;
-    const grid = [0, 20, 50, 80, 100].map((v) => `<line x1="${P}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 20 || v === 80 ? 'stroke-dasharray="3 3"' : ""}/><text x="0" y="${y(v) + 3}" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${v}</text>`).join("");
+    const grid = [0, 20, 40, 60, 80, 100].map((v) => `<line x1="${P}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 20 || v === 80 ? 'stroke-dasharray="3 3"' : ""}/><text x="0" y="${y(v) + 3}" font-size="10" fill="var(--muted)" font-family="var(--f-num)">${v}</text>`).join("");
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="체온 추이">${grid}${line("us", "var(--accent)")}${line("kr", "var(--g-lead)")}<text x="${P}" y="${H - 1}" font-size="10" fill="var(--muted)">${esc((h[0].at || "").slice(5, 10))}</text><text x="${W - 6}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${esc((h[n - 1].at || "").slice(5, 10))}</text></svg>`;
   }
 
