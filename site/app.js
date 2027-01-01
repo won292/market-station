@@ -139,25 +139,30 @@
       body += `<circle cx="${e[0]}" cy="${e[1]}" r="3.5" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`;
       body += `<text x="${e[0] + 8}" y="${e[1] + 4}" font-size="11" font-weight="600" fill="${c}" font-family="var(--f-num)">${val == null ? "" : Math.round(val) + "°"}</text>`;
     });
-    // 매달 5일 간격 눈금, 15·30일은 굵게 (이번 달은 지난 날짜까지만) + 오른쪽 끝 '오늘'
+    // 매달 1일(굵게·월 이름), 10·20일(숫자), 5·15·25일(옅은 선) — 30·31일은 다음 달 1일과 겹쳐 생략 + 오른쪽 끝 '오늘'
     let ticks = "";
-    const tickAt = (t, label, anchor, strong) => {
+    // 눈금 종류: month(1일·굵게·"11월"), mid(10·20일·얇게·숫자), faint(5·15·25일·아주 옅게·숫자 없음)
+    const tickAt = (t, label, kind) => {
       const xx = xt(t);
-      ticks += `<line x1="${xx}" x2="${xx}" y1="${y(100)}" y2="${y(0) + 4}" stroke="${strong ? "var(--muted)" : "var(--line)"}" stroke-width="${strong ? 1.5 : 1}" opacity="${strong ? 0.45 : 0.55}"/>`;
-      if (label) ticks += `<text x="${xx}" y="${H - 7}" text-anchor="${anchor}" font-size="10" fill="var(--muted)" font-family="var(--f-num)" ${strong ? 'font-weight="600"' : ""}>${label}</text>`;
+      const st = kind === "month" ? ["var(--muted)", 1.5, 0.55] : kind === "mid" ? ["var(--line)", 1, 0.9] : ["var(--line)", 1, 0.45];
+      ticks += `<line x1="${xx}" x2="${xx}" y1="${y(100)}" y2="${y(0) + (kind === "faint" ? 0 : 4)}" stroke="${st[0]}" stroke-width="${st[1]}" opacity="${st[2]}" ${kind === "faint" ? 'stroke-dasharray="2 3"' : ""}/>`;
+      if (label) ticks += `<text x="${xx}" y="${H - 7}" text-anchor="middle" font-size="${kind === "month" ? 11 : 10}" fill="var(${kind === "month" ? "--ink" : "--muted"})" font-family="var(--f-num)" ${kind === "month" ? 'font-weight="600"' : ""}>${label}</text>`;
     };
     const xEnd = xt(t1);
     for (let k = 0; k <= 3; k++) {
       const yy = nowK.getUTCFullYear(), mo = nowK.getUTCMonth() - 3 + k;
-      for (const d of [5, 10, 15, 20, 25, 30]) {
+      for (const d of [1, 5, 10, 15, 20, 25]) {
         const t = kDate(yy, mo, d);
+        if (t > t1) continue;
         const dt = new Date(t + KST);
-        if (t > t1 || dt.getUTCDate() !== d) continue;  // 아직 안 온 날, 2월 30일 같은 없는 날은 건너뜀
+        const kind = d === 1 ? "month" : d % 10 === 0 ? "mid" : "faint";
         const nearEnd = xEnd - xt(t) < 34;  // '오늘' 글자와 겹치면 숫자 생략
-        tickAt(t, nearEnd ? "" : `${dt.getUTCMonth() + 1}/${d}`, "middle", d === 15 || d === 30);
+        const label = nearEnd || kind === "faint" ? "" : kind === "month" ? `${dt.getUTCMonth() + 1}월` : String(d);
+        tickAt(t, label, kind);
       }
     }
-    tickAt(t1, "오늘", "end", true);
+    tickAt(t1, "", "mid");
+    ticks += `<text x="${xEnd}" y="${H - 7}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--f-num)">오늘</text>`;
     body = ticks + body;
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="체온 추이"><defs>${defs}</defs>${body}</svg>`;
   }
