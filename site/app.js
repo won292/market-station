@@ -55,7 +55,7 @@
   // 종목 링크: 네이버페이 증권 (거래소 코드를 아직 모르면 네이버 검색)
   function nvLink(t) {
     const c = D.naver && D.naver.codes && D.naver.codes[t];
-    return c ? `https://m.stock.naver.com/worldstock/stock/${encodeURIComponent(c)}/total`
+    return c ? `https://stock.naver.com/worldstock/stock/${encodeURIComponent(c)}/total`
              : `https://search.naver.com/search.naver?query=${encodeURIComponent(t + " 주가")}`;
   }
   const GROUP_VAR = { 주도: "--g-lead", 방어: "--g-def", 탐색: "--g-exp" };
