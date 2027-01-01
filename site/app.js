@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   // Cloudflare Worker 주소 (예: "https://market-station.아이디.workers.dev"). 비워 두면 '열 때 갱신'을 쓰지 않습니다.
-  const WORKER_URL = "";
+  const WORKER_URL = "https://market-station.won292.workers.dev";
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
