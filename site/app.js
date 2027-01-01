@@ -388,22 +388,44 @@
     if (s && JSON.stringify(s) !== JSON.stringify(D.status)) { location.reload(); return true; }
     return false;
   }
-  async function liveRefresh() {
+  let polling = null;
+  function waitForNew() {
+    if (polling) return;
+    let n = 0;
+    polling = setInterval(async () => { if ((await checkNew()) || ++n >= 20) { clearInterval(polling); polling = null; pill(usOpenNow() ? "장중" : ""); } }, 30e3);
+  }
+  async function requestRefresh(manual) {
     const open = usOpenNow();
-    if (open && WORKER_URL) {
-      try {
-        const r = await fetch(WORKER_URL.replace(/\/$/, "") + "/refresh", { cache: "no-store" });
-        const j = await r.json();
-        if (j.state === "started" || j.state === "running") {
-          pill("장중 갱신 중 · 3~5분 뒤 자동 반영");
-          // 30초마다 10분간 확인
-          let n = 0; const t = setInterval(async () => { if ((await checkNew()) || ++n >= 20) { clearInterval(t); pill(""); } }, 30e3);
-        } else if (j.state === "fresh") pill("장중 · 최근 10분 내 갱신됨");
-        else if (j.state === "error") pill("갱신 요청 실패 · 예약 갱신은 계속됩니다");
-      } catch { /* Worker에 닿지 못해도 화면은 그대로 */ }
-    } else if (open) pill("장중");
+    if (!open || !WORKER_URL) {
+      if (manual) { pill("최신 데이터 불러오는 중…"); location.reload(); }
+      else if (open) pill("장중");
+      return;
+    }
+    if (manual) pill("갱신 요청 중…");
+    try {
+      const r = await fetch(WORKER_URL.replace(/\/$/, "") + "/refresh", { cache: "no-store" });
+      const j = await r.json();
+      if (j.state === "started" || j.state === "running") { pill("장중 갱신 중 · 3~5분 뒤 자동 반영"); waitForNew(); }
+      else if (j.state === "fresh") {
+        if (manual && !(await checkNew())) pill("장중 · 이미 최신 데이터 (10분 내 갱신)");
+        else if (!manual) pill("장중 · 최근 10분 내 갱신됨");
+      } else if (j.state === "closed") { if (manual) location.reload(); }
+      else pill("갱신 요청 실패 · 예약 갱신은 계속됩니다");
+    } catch {
+      if (manual) location.reload();
+    }
+  }
+  function liveRefresh() {
+    const open = usOpenNow();
+    requestRefresh(false);
     // 열어 둔 동안: 장중 2분, 그 외 10분마다 새 데이터 확인
     setInterval(checkNew, (open ? 2 : 10) * 60e3);
+    // 제목(마켓 계측소)을 누르면 갱신
+    const brand = $(".brand");
+    if (brand) {
+      brand.title = "눌러서 새로 고침 (미국 장중에는 갱신 요청)";
+      brand.addEventListener("click", (e) => { e.preventDefault(); scrollTo({ top: 0 }); requestRefresh(true); });
+    }
   }
   boot();
 })();
