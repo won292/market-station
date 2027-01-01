@@ -162,7 +162,7 @@
       const t = tiles[+el.dataset.i]; if (!t) return;
       const peers = tiles.filter((x) => x.sector === t.sector && (x.ind || "") === (t.ind || "")).sort((a, b) => b.cap - a.cap).slice(0, 8);
       const rows = peers.map((x) => `<tr${x.t === t.t ? ' class="me"' : ""}><td>${esc(INDEX_TABS.has(hmMkt) ? x.t : x.name)}</td><td class="num">${price(x.last)}</td><td class="num" style="color:${heatColor(x[hmPer])}">${sgn(x[hmPer], 2)}</td></tr>`).join("");
-      showTip(`<b>${esc(t.name)}</b> <span class="num">${esc(t.t)}</span><br><span style="opacity:.75">${esc(t.sector)}${t.ind && t.ind !== t.sector ? " · " + esc(t.ind) : ""}${t.group ? " · " + esc(t.group) : ""}</span><br><span class="num">${price(t.last)} · 1일 ${sgn(t.d1)} · 1주 ${sgn(t.w1)} · 1개월 ${sgn(t.m1)}</span>${peers.length > 1 ? `<table class="tip-peers">${rows}</table>` : ""}`, e);
+      showTip(`<b>${esc(t.name)}</b> <span class="num">${esc(t.t)}${t.alt ? " · " + esc(t.alt) + " 포함" : ""}</span><br><span style="opacity:.75">${esc(t.sector)}${t.ind && t.ind !== t.sector ? " · " + esc(t.ind) : ""}${t.group ? " · " + esc(t.group) : ""}</span><br><span class="num">${price(t.last)} · 1일 ${sgn(t.d1)} · 1주 ${sgn(t.w1)} · 1개월 ${sgn(t.m1)}</span>${peers.length > 1 ? `<table class="tip-peers">${rows}</table>` : ""}`, e);
     };
     box.onmouseleave = hideTip;
   }

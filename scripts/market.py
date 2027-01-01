@@ -155,7 +155,26 @@ def index_tiles(closes: pd.DataFrame, tickers: list[str], info: dict, tag: dict)
             "w1": pct(last, float(s.iloc[-6])) if len(s) > 6 else None,
             "m1": pct(last, float(s.iloc[-22])) if len(s) > 22 else None,
         })
-    return tiles
+    return merge_dual_class(tiles)
+
+
+# 한 회사가 주식 종류별로 두 번 상장된 경우: 대표 종목 하나로 합침 (파인비즈 방식)
+DUAL_CLASS = {"GOOG": "GOOGL", "FOX": "FOXA", "NWS": "NWSA"}
+
+
+def merge_dual_class(tiles: list[dict]) -> list[dict]:
+    by = {t["t"]: t for t in tiles}
+    out = []
+    for t in tiles:
+        main = DUAL_CLASS.get(t["t"])
+        if main and main in by:
+            m = by[main]
+            # 야후 주식수가 회사 전체 기준인 경우가 있어 합산하면 두 배가 됨 → 큰 값만 사용
+            m["cap"] = max(m["cap"], t["cap"])
+            m["alt"] = t["t"]
+            continue
+        out.append(t)
+    return out
 
 
 def get_caps(tickers: list[str], prev: dict) -> dict:
